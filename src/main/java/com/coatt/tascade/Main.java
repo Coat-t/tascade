@@ -6,6 +6,7 @@ import com.coatt.tascade.integration.RunGoals;
 import com.coatt.tascade.integration.RunRecorder;
 import com.coatt.tascade.modifier.ModifierEffects;
 import com.coatt.tascade.integration.SpeedrunIGTIntegration;
+import com.coatt.tascade.network.ModCheck;
 import com.coatt.tascade.network.RunState;
 import com.coatt.tascade.network.TascadeClient;
 import com.coatt.tascade.network.UpdateCheck;
@@ -79,6 +80,7 @@ public class Main implements ModInitializer {
 		TascadeClient.getInstance().connect();
 		Runtime.getRuntime().addShutdownHook(new Thread(() -> TascadeClient.getInstance().onGameClosing()));
 		UpdateCheck.start();
+		ModCheck.start();
 
 		speedrunIgtLoaded = FabricLoader.getInstance().isModLoaded("speedrunigt");
 		if (speedrunIgtLoaded) {

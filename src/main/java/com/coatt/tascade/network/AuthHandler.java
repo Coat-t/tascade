@@ -38,6 +38,7 @@ public class AuthHandler {
 
       JSONObject serverVerify = new JSONObject();
       serverVerify.put("username", username);
+      ModCheck.addTo(serverVerify);
       socket.emit(Events.AUTH_VERIFY, serverVerify);
     } catch (Exception e) {
       e.printStackTrace();

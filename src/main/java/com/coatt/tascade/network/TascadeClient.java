@@ -208,6 +208,7 @@ public class TascadeClient {
         if (reconnectKey != null && !reconnectKey.isEmpty()) {
           JSONObject restore = new JSONObject();
           restore.put("reconnectKey", reconnectKey);
+          ModCheck.addTo(restore);
           socket.emit(Events.AUTH_RESTORE, restore);
         } else {
           JSONObject data = (JSONObject) args[0];
@@ -265,6 +266,11 @@ public class TascadeClient {
           Files.deleteIfExists(Paths.get(MinecraftHelper.getGameDir(), CONFIG_DIR, CONFIG_FILE));
         } catch (Exception ignored) {}
       }
+    });
+
+    // whether our mods are all on the legal list; a blocked verdict keeps the Play screen closed
+    socket.on(Events.MODS_VERDICT, args -> {
+      if (args.length > 0 && args[0] instanceof JSONObject) ModCheck.onVerdict((JSONObject) args[0]);
     });
 
     socket.on(Events.ERROR, args -> {
