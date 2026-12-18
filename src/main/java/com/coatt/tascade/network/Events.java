@@ -51,6 +51,7 @@ public final class Events {
   public static final String AUTH_CHALLENGE           = "auth:challenge";
   public static final String AUTH_SUCCESS             = "auth:success";
   public static final String AUTH_FAILURE             = "auth:failure";
+  public static final String MODS_VERDICT             = "mods:verdict";
   public static final String QUEUE_STATUS             = "queue:status";
   public static final String MATCH_FOUND              = "queue:match_found";
   public static final String COUNTDOWN                = "game:countdown";

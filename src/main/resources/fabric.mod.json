@@ -27,7 +27,7 @@
 		"fabricloader": ">=0.19.3",
 		"minecraft": "~1.16.1",
 		"java": ">=8",
-		"speedrunapi": ">=2.0",
-		"speedrunigt": ">=14.1"
+		"speedrunapi": ">=2.2",
+		"speedrunigt": ">=16.0"
 	}
 }

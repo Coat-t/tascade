@@ -24,13 +24,27 @@ repositories {
 			includeGroup "mcsr.legal-mods"
 		}
 	}
+	// SpeedRunIGT's legal build sits in its own layout (a 1.16.1 folder, a capitalized file name), and isn't on Modrinth
+	ivy {
+		name = "MCSR legal mods: SpeedRunIGT"
+		url = "https://github.com/Minecraft-Java-Edition-Speedrunning/legal-mods/raw/2ba63fc475270404e4a1c1f910f22bdc9bc14186/legal-mods/speedrunigt/1.16.1"
+		patternLayout {
+			artifact "[module]-[revision].[ext]"
+		}
+		metadataSources {
+			artifact()
+		}
+		content {
+			includeGroup "mcsr.legal-mods.speedrunigt"
+		}
+	}
 }
 
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
 	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-	modImplementation("maven.modrinth:speedrunigt:14.1+1.16.1")
+	modImplementation("mcsr.legal-mods.speedrunigt:SpeedRunIGT:16.0+1.16.1")
 	modImplementation("mcsr.legal-mods:speedrunapi:2.2+1.16-1.16.1")
 	include(modImplementation("org.json:json:20231013"))
 	include(modImplementation("io.socket:socket.io-client:2.1.0"))

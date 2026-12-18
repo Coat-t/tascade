@@ -4,6 +4,7 @@ import com.coatt.tascade.TascadeConfig;
 import com.coatt.tascade.chat.MatchChatDock;
 import com.coatt.tascade.chat.MatchChatOverlay;
 import com.coatt.tascade.hud.HudScale;
+import com.coatt.tascade.network.ModCheck;
 import com.coatt.tascade.network.UpdateCheck;
 import com.coatt.tascade.replay.gui.ReplayListScreen;
 import net.fabricmc.api.EnvType;
@@ -46,7 +47,9 @@ public class MainScreen extends TascadeScreen implements MatchChatDock {
 
     this.addButton(menuButton(left, bottom, "Back", buttonWidget -> this.client.openScreen(parent)));
     playButton = this.addButton(menuButton(left, bottom - BUTTON_STEP, "Play", buttonWidget -> this.client.openScreen(
-            UpdateCheck.blocked() != null ? new UpdateRequiredScreen(this) : new PlayScreen(this))));
+            UpdateCheck.blocked() != null ? new UpdateRequiredScreen(this)
+                    : ModCheck.blocked() ? new IllegalModsScreen(this)
+                    : new PlayScreen(this))));
 
     ButtonWidget settings = this.addButton(menuButton(right, bottom, "Settings",
             buttonWidget -> this.client.openScreen(TascadeConfig.screen(this))));
