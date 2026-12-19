@@ -1207,11 +1207,12 @@ public class TascadeClient {
     queueOrEmit(Events.GOAL_UPDATE, payload);
   }
 
-  public void sendAdvancement(String advancement, String category) {
+  public void sendAdvancement(String advancement, String category, long rta) {
     if (!RunState.isVersus()) return;
     JSONObject payload = new JSONObject();
     payload.put("advancement", advancement);
     payload.put("category", category);
+    payload.put("rta", rta);
     queueOrEmit(Events.ADVANCEMENT, payload);
   }
 

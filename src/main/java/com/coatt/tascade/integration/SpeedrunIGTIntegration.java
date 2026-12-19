@@ -140,7 +140,7 @@ public final class SpeedrunIGTIntegration {
       String category = categoryOf(id);
       // the receiver renders it in their own language
       if (RunRecorder.recordAdvancement(id, category, track.getRTA())) {
-        TascadeClient.getInstance().sendAdvancement(id, category);
+        TascadeClient.getInstance().sendAdvancement(id, category, track.getRTA());
       }
     }
   }
