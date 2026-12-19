@@ -12,8 +12,8 @@ Tascade is purely for fun and practice. It is **not** a legal mod for runs submi
 
 - Minecraft 1.16.1
 - [Fabric Loader](https://fabricmc.net/) 0.19.3 or newer
-- [SpeedrunAPI](https://github.com/Minecraft-Java-Edition-Speedrunning/legal-mods) 2.0 or newer
-- [SpeedRunIGT](https://modrinth.com/mod/speedrunigt) 14.1 or newer
+- [SpeedrunAPI](https://github.com/Minecraft-Java-Edition-Speedrunning/legal-mods) 2.2 or newer
+- [SpeedRunIGT](https://modrinth.com/mod/speedrunigt) 16.0 or newer
 
 ## Developing Tascade
 
@@ -45,6 +45,8 @@ There are two main ways to contribute to the development of Tascade, by reportin
 
 
 If your contribution contains AI-generated content, please specify which tool you used and how AI was involved in it. 
+
+Help translating Tascade on [Crowdin](https://crowdin.com/project/tascade)!
 
 ## License
 
