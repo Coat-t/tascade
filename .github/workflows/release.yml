@@ -1,4 +1,15 @@
 # On a version tag, publishes the jar as a release of this repo.
+#
+# release notes are written in release-notes.md (in .gitignore) 
+# the version and requirements line added below automatically
+#
+#   code release-notes.md     # edit release notes
+#   git tag -a v0.11.0 -F release-notes.md --cleanup=whitespace       # tag with notes file
+#   git tag -l --format='%(contents)' v0.11.0    # check what the tag kept, before pushing
+#   git push origin v0.11.0     # push the version
+#
+# --cleanup=whitespace keeps lines starting with "#" (md headings)
+# tag with no `-a` skips release notes, adding only the requirements line
 
 name: release
 on:
@@ -42,7 +53,21 @@ jobs:
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then
             prerelease=(--prerelease)
           fi
+
+          # The tag object is fetched again: checkout may bring only the commit it points to.
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          notes="$RUNNER_TEMP/release-notes.md"
+          : > "$notes"
+          # Only an annotated tag has a message of its own; a lightweight one would give the commit's.
+          if [ "$(git cat-file -t "$GITHUB_REF_NAME")" = tag ]; then
+            # without a signature block, if the tag is signed
+            git tag -l --format='%(contents)' "$GITHUB_REF_NAME" \
+              | sed '/^-----BEGIN [A-Z ]*SIGNATURE-----$/,$d' > "$notes"
+            [ -s "$notes" ] && printf '\n' >> "$notes"
+          fi
+          echo "Tascade ${GITHUB_REF_NAME#v} for Minecraft 1.16.1. Requires Fabric Loader, SpeedrunAPI and SpeedRunIGT." >> "$notes"
+
           gh release create "$GITHUB_REF_NAME" "$jar" "${prerelease[@]}" \
             --repo "$GITHUB_REPOSITORY" \
             --title "Tascade ${GITHUB_REF_NAME#v}" \
-            --notes "Tascade ${GITHUB_REF_NAME#v} for Minecraft 1.16.1. Requires Fabric Loader, SpeedrunAPI and SpeedRunIGT."
+            --notes-file "$notes"

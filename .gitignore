@@ -41,3 +41,4 @@ replay_*.log
 
 /.mcp.json
 /fabric.mod.json
+/release-notes.md
