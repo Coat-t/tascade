@@ -4,6 +4,7 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.NetherPortalBlock;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.tag.FluidTags;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.Heightmap;
@@ -59,8 +60,28 @@ public final class PortalBuilder {
     }
   }
 
+  // the seed filter can't see the lava basalt deltas add, and building the portal next to it makes it flow
+  private static void sealLava(ServerWorld world, BlockPos base, Direction.Axis axis) {
+    int ax = axis == Direction.Axis.X ? 1 : 0, az = 1 - ax;
+    for (int a = -2; a <= 3; a++) {
+      for (int c = -3; c <= 3; c++) {
+        for (int dy = -1; dy <= 3; dy++) {
+          BlockPos p = base.add(a * ax + c * az, dy, a * az + c * ax);
+          boolean edge = a == -2 || a == 3 || Math.abs(c) == 3 || dy == 3;
+          BlockState state = world.getBlockState(p);
+          if (state.getFluidState().isIn(FluidTags.LAVA)) {
+            world.setBlockState(p, (edge || dy == -1 ? Blocks.BASALT : Blocks.AIR).getDefaultState(), 3);
+          } else if (dy == -1 && !edge && state.getCollisionShape(world, p).isEmpty()) {
+            world.setBlockState(p, Blocks.BASALT.getDefaultState(), 3);
+          }
+        }
+      }
+    }
+  }
+
   public static void ensure(ServerWorld world, BlockPos base, Direction.Axis axis) {
     if (!world.getBlockState(base).isOf(Blocks.NETHER_PORTAL)) {
+      sealLava(world, base, axis);
       build(world, base, axis, false);
     }
   }
