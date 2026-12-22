@@ -33,7 +33,7 @@ public final class TascadeBarters {
   static final int GUARANTEED_BARTERS = 140;
   static final Minimum[] MINIMUMS = {
       new Minimum("fire resistance potions", 3, TascadeBarters::isFireResistancePotion),
-      // with a fully looted bastion's chests, at least 20
+      // with the bastion's rampart chests, at least 20
       new Minimum("obsidian", 15, stack -> stack.getItem() == Items.OBSIDIAN),
       new Minimum("string", 64, stack -> stack.getItem() == Items.STRING),
       new Minimum("ender pearls", 30, stack -> stack.getItem() == Items.ENDER_PEARL),
