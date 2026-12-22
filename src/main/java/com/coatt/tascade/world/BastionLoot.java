@@ -27,9 +27,9 @@ import java.util.function.Function;
 public final class BastionLoot {
   static final int MIN_OBSIDIAN = 5;
   static final int MIN_IRON = 6;
-  private static final List<TascadeLoot.Floor> FLOORS = Arrays.asList(
-      new TascadeLoot.Floor(MIN_OBSIDIAN, Items.OBSIDIAN),
-      new TascadeLoot.Floor(MIN_IRON, Items.IRON_INGOT));
+  private static final List<LootRange> RANGES = Arrays.asList(
+      LootRange.atLeast(MIN_OBSIDIAN, Items.OBSIDIAN),
+      LootRange.atLeast(MIN_IRON, Items.IRON_INGOT));
 
   private BastionLoot() {
   }
@@ -38,18 +38,18 @@ public final class BastionLoot {
     return "minecraft".equals(table.getNamespace()) && table.getPath().startsWith("chests/bastion_");
   }
 
-  public static List<ItemStack> topUp(ServerWorld world, BlockPos pos) {
+  public static void adjust(ServerWorld world, BlockPos pos, List<ItemStack> loot) {
     StructureStart<?> bastion = world.getStructureAccessor().method_28388(pos, true, StructureFeature.BASTION_REMNANT);
     if (!bastion.hasChildren()) {
-      return new ArrayList<>();
+      return;
     }
     StructureManager templates = world.getStructureManager();
     List<Chest> chests = chests(bastion, element -> ((SinglePoolElementAccessor) element).tascade$getStructure(templates));
     if (chests.stream().noneMatch(chest -> chest.pos.equals(pos))) {
-      return new ArrayList<>();
+      return;
     }
     long pickSeed = StructureChests.pickSeed(world, ChunkPos.toLong(bastion.getChunkX(), bastion.getChunkZ()));
-    return StructureChests.topUp(chests, pos, pickSeed, chest -> StructureChests.roll(world, chest), FLOORS);
+    StructureChests.adjust(chests, pos, loot, pickSeed, chest -> StructureChests.roll(world, chest), RANGES);
   }
 
   static List<Chest> chests(StructureStart<?> bastion, Function<SinglePoolElement, Structure> template) {

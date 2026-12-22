@@ -102,12 +102,12 @@ public class Main implements ModInitializer {
 		}
 	}
 
-	public static void startTascadeRun(String overworldSeed, String netherSeed,
+	public static void startTascadeRun(String overworldSeed, String netherSeed, int difficulty,
 			JSONObject overworldMeta, JSONObject netherMeta, boolean ranked) {
-		startTascadeRun(overworldSeed, netherSeed, overworldMeta, netherMeta, ranked, false);
+		startTascadeRun(overworldSeed, netherSeed, difficulty, overworldMeta, netherMeta, ranked, false);
 	}
 
-	public static void startTascadeRun(String overworldSeed, String netherSeed,
+	public static void startTascadeRun(String overworldSeed, String netherSeed, int difficulty,
 			JSONObject overworldMeta, JSONObject netherMeta, boolean ranked, boolean keepProgress) {
 		MinecraftClient mcClient = MinecraftClient.getInstance();
 		try {
@@ -143,7 +143,7 @@ public class Main implements ModInitializer {
 				dimensionOptions.set(
 						dimensionOptions.getRawId(netherDefault), DimensionOptions.NETHER, netherOverride);
 			}
-			WorldSeeds.prepare(netherSeedLong, overworldMeta, netherMeta);
+			WorldSeeds.prepare(netherSeedLong, difficulty, overworldMeta, netherMeta);
 
 			GeneratorOptions generatorOptions =
 					new GeneratorOptions(overworldSeedLong, true, false, dimensionOptions);
