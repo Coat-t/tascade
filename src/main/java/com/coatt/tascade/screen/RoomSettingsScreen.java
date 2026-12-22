@@ -5,6 +5,7 @@ import com.coatt.tascade.modifier.RunModifier;
 import com.coatt.tascade.modifier.RunModifiers;
 import com.coatt.tascade.network.RoomState;
 import com.coatt.tascade.network.TascadeClient;
+import com.coatt.tascade.world.WorldSeeds;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.screen.Screen;
@@ -135,6 +136,7 @@ public class RoomSettingsScreen extends TascadeScreen {
             default:
                 break;
         }
+        difficultySlider();
         cycle("Finish goal", goalLabel(settings.goalType), () -> settings.goalType = next(GOALS, settings.goalType));
         switch (settings.goalType) {
             case RoomState.GOAL_TIME:
@@ -193,6 +195,18 @@ public class RoomSettingsScreen extends TascadeScreen {
         slider.active = editable && max > min;
         row(label, slider, null, false);
         return slider;
+    }
+
+    private void difficultySlider() {
+        // a filtered seed picked by id has its own difficulty
+        if (RoomState.SEED_ID.equals(settings.seedMode)) return;
+        boolean custom = RoomState.SEED_CUSTOM.equals(settings.seedMode);
+        // custom seeds without a difficulty get Medium loot
+        int unset = custom ? WorldSeeds.MEDIUM : 0;
+        slider(custom ? "Loot difficulty" : "Seed Difficulty", custom ? 1 : 0, RoomState.DIFFICULTIES.size(),
+                settings.difficulty != null ? settings.difficulty : unset,
+                level -> level == 0 ? "Easy to Hard" : RoomState.DIFFICULTIES.get(level - 1),
+                level -> settings.difficulty = level == 0 ? null : (Integer) level);
     }
 
     private static int parseOr(String text, int fallback) {
