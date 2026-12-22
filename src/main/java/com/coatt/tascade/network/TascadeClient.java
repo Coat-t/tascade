@@ -719,6 +719,9 @@ public class TascadeClient {
     socket.on(Events.ROOM_RACE_START, args -> {
       try {
         JSONObject data = (JSONObject) args[0];
+        // can still arrive after leaving, the server counts that as a DNF by itself
+        RoomState.Room room = RoomState.room();
+        if (room == null || !room.code.equals(data.optString("code"))) return;
         if (RunState.isRunning() && !RunState.isRoom()) {
           queueOrEmit(Events.ROOM_FORFEIT);
           return;
@@ -2148,6 +2151,11 @@ public class TascadeClient {
     MinecraftClient mc = MinecraftClient.getInstance();
     pendingWorldStart.set(() -> {
       try {
+        // the player left the room between the server's start and this tick
+        if (RunState.isRoom() && !RoomState.inRoom()) {
+          RunState.endRun();
+          return;
+        }
         if (abandonSolo) {
           // before the teardown, which would end the recording as a seed change
           ReplayRecorder.leftWorld(false);
