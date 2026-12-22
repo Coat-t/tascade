@@ -730,7 +730,6 @@ public class TascadeClient {
         RunState.matchId = data.optString("raceId", null);
         RunState.mode = RunState.Mode.ROOM;
         RunState.queueState = RunState.QueueState.NONE;
-        MatchSounds.matchFound();
         startWorldFromSeed(data, false, false);
       } catch (Exception e) {
         e.printStackTrace();
