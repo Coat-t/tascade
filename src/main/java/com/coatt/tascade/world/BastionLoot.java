@@ -63,6 +63,7 @@ public final class BastionLoot {
       if (!(piece instanceof PoolStructurePiece)) continue;
       PoolStructurePiece poolPiece = (PoolStructurePiece) piece;
       if (!(poolPiece.getPoolElement() instanceof SinglePoolElement)) continue;
+      if (!inRamparts((SinglePoolElement) poolPiece.getPoolElement())) continue;
       // positioned the way vanilla positions a piece's jigsaw blocks
       StructurePlacementData placement = new StructurePlacementData().setRotation(poolPiece.getRotation());
       Structure pieceTemplate = template.apply((SinglePoolElement) poolPiece.getPoolElement());
@@ -74,5 +75,12 @@ public final class BastionLoot {
     }
     chests.sort(Comparator.comparing(chest -> chest.pos));
     return chests;
+  }
+
+  // the chests on every route: runners often skip Treasure's cube, the outer parts of Stables and Housing
+  // and the Bridge's lodestone chest
+  private static boolean inRamparts(SinglePoolElement element) {
+    return ((SinglePoolElementAccessor) element).tascade$getLocation().left()
+        .filter(id -> id.getPath().contains("/ramparts/")).isPresent();
   }
 }
