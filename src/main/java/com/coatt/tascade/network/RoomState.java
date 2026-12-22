@@ -29,6 +29,9 @@ public final class RoomState {
   /** the seed types a room can ask for, as filtered_seeds names them */
   public static final List<String> SEED_TYPES = Collections.unmodifiableList(java.util.Arrays.asList(
           "village", "buried_treasure", "shipwreck", "desert_temple", "ruined_portal"));
+  /** easiest first, the backend counts them from 1 */
+  public static final List<String> DIFFICULTIES = Collections.unmodifiableList(java.util.Arrays.asList(
+          "Dream", "Easy", "Medium", "Hard", "Brutal"));
 
   /** finish goals */
   public static final String GOAL_COMPLETIONS = "completions";
@@ -144,6 +147,7 @@ public final class RoomState {
     public String seedType = null;
     public String seedCustom = null;
     public Integer seedId = null;
+    public Integer difficulty = null;
     public String goalType = GOAL_COMPLETIONS;
     public int goalCount = 1;
     public int goalMinutes = 30;
@@ -166,6 +170,8 @@ public final class RoomState {
         s.seedType = optString(seed, "type");
         s.seedCustom = optString(seed, "custom");
         s.seedId = seed.has("id") && !seed.isNull("id") ? seed.optInt("id") : null;
+        int difficulty = seed.optInt("difficulty", 0);
+        s.difficulty = difficulty >= 1 && difficulty <= DIFFICULTIES.size() ? difficulty : null;
       }
       JSONObject goal = json.optJSONObject("goal");
       if (goal != null) {
@@ -201,6 +207,7 @@ public final class RoomState {
       seed.put("type", seedType == null ? JSONObject.NULL : seedType);
       seed.put("custom", seedCustom == null ? JSONObject.NULL : seedCustom);
       seed.put("id", seedId == null ? JSONObject.NULL : seedId);
+      seed.put("difficulty", difficulty == null ? JSONObject.NULL : difficulty);
       json.put("seed", seed);
       JSONObject goal = new JSONObject();
       goal.put("type", goalType);
@@ -230,6 +237,7 @@ public final class RoomState {
       s.seedType = seedType;
       s.seedCustom = seedCustom;
       s.seedId = seedId;
+      s.difficulty = difficulty;
       s.goalType = goalType;
       s.goalCount = goalCount;
       s.goalMinutes = goalMinutes;
@@ -261,14 +269,19 @@ public final class RoomState {
     public String seedLabel() {
       switch (seedMode) {
         case SEED_TYPE:
-          return "Random " + (seedType != null ? com.coatt.tascade.hud.RunLabels.seedType(seedType) : "?") + " seed";
+          return "Random " + (seedType != null ? com.coatt.tascade.hud.RunLabels.seedType(seedType) : "?") + " seed"
+              + difficultySuffix();
         case SEED_CUSTOM:
-          return "Seed " + (seedCustom != null ? seedCustom : "?");
+          return "Seed " + (seedCustom != null ? seedCustom : "?") + difficultySuffix();
         case SEED_ID:
           return "Filtered seed #" + (seedId != null ? seedId : "?");
         default:
-          return "Random filtered seed";
+          return "Random filtered seed" + difficultySuffix();
       }
+    }
+
+    private String difficultySuffix() {
+      return difficulty == null ? "" : " (" + DIFFICULTIES.get(difficulty - 1) + ")";
     }
 
     private static String optString(JSONObject json, String key) {
