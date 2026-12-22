@@ -19,17 +19,16 @@ import java.util.List;
 public abstract class LootTableMixin {
   @Redirect(method = "supplyInventory", at = @At(value = "INVOKE",
       target = "Lnet/minecraft/loot/LootTable;generateLoot(Lnet/minecraft/loot/context/LootContext;)Ljava/util/List;"))
-  private List<ItemStack> tascade$topUp(LootTable table, LootContext context) {
+  private List<ItemStack> tascade$adjust(LootTable table, LootContext context) {
     List<ItemStack> loot = table.generateLoot(context);
     if (!WorldSeeds.active()) {
       return loot;
     }
-    TascadeLoot.topUp(table, loot);
     BlockPos pos = context.get(LootContextParameters.POSITION);
+    TascadeLoot.adjust(table, loot, context, pos);
     if (pos != null) {
-      TascadeLoot.topUpSeedPortal(pos, loot, context.getRandom());
-      loot.addAll(BastionLoot.topUp(context.getWorld(), pos));
-      loot.addAll(DesertTempleLoot.topUp(context.getWorld(), pos));
+      BastionLoot.adjust(context.getWorld(), pos, loot);
+      DesertTempleLoot.adjust(context.getWorld(), pos, loot);
     }
     return loot;
   }

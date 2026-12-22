@@ -13,6 +13,7 @@ import com.coatt.tascade.modifier.ModifierEffects;
 import com.coatt.tascade.modifier.RunModifiers;
 import com.coatt.tascade.replay.record.ReplayRecorder;
 import com.coatt.tascade.world.RunWorldOpening;
+import com.coatt.tascade.world.WorldSeeds;
 import com.coatt.tascade.world.WorldSnapshot;
 import com.coatt.tascade.screen.BackendCache;
 import com.coatt.tascade.screen.MainScreen;
@@ -2181,7 +2182,7 @@ public class TascadeClient {
         RunState.awaitingIsMine = false;
         RunState.waitingForRaceStart = true;
         clearChatOnJoin = seedChange;
-        Main.startTascadeRun(overworldSeed, netherSeed, overworldMeta, netherMeta, ranked);
+        Main.startTascadeRun(overworldSeed, netherSeed, difficulty(seed), overworldMeta, netherMeta, ranked);
         if (RunState.isRoom()) RunResume.forget();
         else RunResume.save(seedId(seed), seed);
       } catch (Exception e) {
@@ -2190,6 +2191,11 @@ public class TascadeClient {
         e.printStackTrace();
       }
     });
+  }
+
+  // custom seeds have none unless the room picks one
+  private static int difficulty(JSONObject seed) {
+    return seed.optInt("difficulty", WorldSeeds.MEDIUM);
   }
 
   public String resetWorldRefusal() {
@@ -2226,7 +2232,7 @@ public class TascadeClient {
         }
         System.out.println("No snapshot of the run's world to reset from; generating it again.");
         Main.startTascadeRun(seed.optString("overworld_seed", null), seed.optString("nether_seed", null),
-                seed.optJSONObject("overworld_meta"), seed.optJSONObject("nether_meta"), ranked, true);
+                difficulty(seed), seed.optJSONObject("overworld_meta"), seed.optJSONObject("nether_meta"), ranked, true);
         if (RunState.isRoom()) {
           RunResume.forget();
         } else {

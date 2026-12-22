@@ -39,21 +39,18 @@ public final class StructureChests {
         .build(LootContextTypes.CHEST));
   }
 
-  static List<ItemStack> topUp(List<Chest> chests, BlockPos pos, long pickSeed, Function<Chest, List<ItemStack>> roll,
-      List<TascadeLoot.Floor> floors) {
-    List<ItemStack> topUp = new ArrayList<>();
-    if (chests.isEmpty() || !chests.get(new Random(pickSeed).nextInt(chests.size())).pos.equals(pos)) {
-      return topUp;
-    }
-    List<ItemStack> loot = new ArrayList<>();
+  // loot is what the chest at pos rolled. Each chest works the others out the same way, so they agree
+  static void adjust(List<Chest> chests, BlockPos pos, List<ItemStack> loot, long pickSeed,
+      Function<Chest, List<ItemStack>> roll, List<LootRange> ranges) {
+    List<List<ItemStack>> all = new ArrayList<>();
     for (Chest chest : chests) {
-      loot.addAll(roll.apply(chest));
+      all.add(chest.pos.equals(pos) ? loot : roll.apply(chest));
     }
-    for (TascadeLoot.Floor floor : floors) {
-      ItemStack shortfall = floor.shortfall(loot);
-      if (shortfall != null) topUp.add(shortfall);
+    Random random = new Random(pickSeed);
+    int picked = random.nextInt(chests.size());
+    for (LootRange range : ranges) {
+      range.apply(all, picked, random);
     }
-    return topUp;
   }
 
   private static long mix(long seed, long value) {

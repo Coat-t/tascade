@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.MathHelper;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.json.JSONArray;
@@ -23,15 +24,17 @@ public final class WorldSeeds {
   private static final Logger LOGGER = LogManager.getLogger("tascade");
   private static final String FILE = "tascade_world.json";
   private static final Gson GSON = new Gson();
+  public static final int MEDIUM = 3;
 
   public static final class Data {
     // null: the Nether follows the overworld seed
     public Long netherSeed;
+    // 1 Dream, 2 Easy, 3 Medium, 4 Hard, 5 Brutal, as in the backend
+    public int difficulty = MEDIUM;
     // null: vanilla spawn search
     public int[] spawn;
     public Clean clean;
     public int[][] lavaPools;
-    public int[] lavaPortalChest;
     public int[] portalChest;
     public Entry entry;
   }
@@ -63,9 +66,10 @@ public final class WorldSeeds {
   private WorldSeeds() {
   }
 
-  public static void prepare(Long netherSeed, JSONObject overworldMeta, JSONObject netherMeta) {
+  public static void prepare(Long netherSeed, int difficulty, JSONObject overworldMeta, JSONObject netherMeta) {
     Data data = new Data();
     data.netherSeed = netherSeed;
+    data.difficulty = MathHelper.clamp(difficulty, 1, 5);
     JSONObject spawn = overworldMeta == null ? null : overworldMeta.optJSONObject("spawn");
     if (spawn != null && spawn.has("x") && spawn.has("z")) {
       data.spawn = new int[]{spawn.getInt("x"), spawn.getInt("z")};
@@ -83,12 +87,8 @@ public final class WorldSeeds {
     }
     JSONObject details = overworldMeta == null ? null : overworldMeta.optJSONObject("details");
     JSONObject chest = details == null ? null : details.optJSONObject("chest");
-    // older rows have no completion: all of them were lava
     if (chest != null && details.optString("template").startsWith("minecraft:ruined_portal/")) {
       data.portalChest = new int[]{chest.getInt("x"), chest.getInt("y"), chest.getInt("z")};
-      if ("lava".equals(details.optString("completion", "lava"))) {
-        data.lavaPortalChest = data.portalChest;
-      }
     }
     JSONObject clean = overworldMeta == null ? null : overworldMeta.optJSONObject("clean");
     if (clean != null) {
@@ -147,6 +147,11 @@ public final class WorldSeeds {
     return data == null ? null : data.netherSeed;
   }
 
+  public static int difficulty() {
+    Data data = current;
+    return data == null ? MEDIUM : data.difficulty;
+  }
+
   public static long combinedSeed(MinecraftServer server) {
     long seed = server.getOverworld().getSeed();
     Long netherSeed = netherSeed();
@@ -166,12 +171,6 @@ public final class WorldSeeds {
   public static Clean clean() {
     Data data = current;
     return data == null ? null : data.clean;
-  }
-
-  public static BlockPos lavaPortalChest() {
-    Data data = current;
-    int[] chest = data == null ? null : data.lavaPortalChest;
-    return chest == null ? null : new BlockPos(chest[0], chest[1], chest[2]);
   }
 
   public static BlockPos portalChest() {

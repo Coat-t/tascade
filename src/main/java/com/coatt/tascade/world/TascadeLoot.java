@@ -4,114 +4,120 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.loot.LootTable;
+import net.minecraft.loot.LootTables;
+import net.minecraft.loot.context.LootContext;
+import net.minecraft.loot.function.EnchantRandomlyLootFunction;
+import net.minecraft.loot.function.LootFunction;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Random;
 import java.util.WeakHashMap;
 
 public final class TascadeLoot {
-  private static final int PORTAL_NUGGETS = 27;
-  private static final int PORTAL_NUGGETS_SPREAD = 38;
-  private static final int PORTAL_GOLDEN_APPLES = 2;
-  private static final Map<Identifier, List<Floor>> FLOORS = new HashMap<>();
-  private static final Map<LootTable, List<Floor>> TABLES = Collections.synchronizedMap(new WeakHashMap<>());
+  private static final List<Identifier> SMITHS = Arrays.asList(
+      LootTables.VILLAGE_ARMORER_CHEST, LootTables.VILLAGE_TOOLSMITH_CHEST, LootTables.VILLAGE_WEAPONSMITH_CHEST);
+  private static final Item[] GOLDEN_TOOLS = {
+      Items.GOLDEN_AXE, Items.GOLDEN_PICKAXE, Items.GOLDEN_SHOVEL, Items.GOLDEN_HOE};
+  private static final LootFunction ENCHANT = EnchantRandomlyLootFunction.builder().build();
+  private static final Map<Identifier, List<LootRange[]>> LEVELS = new HashMap<>();
+  private static final Map<LootTable, Identifier> TABLES = Collections.synchronizedMap(new WeakHashMap<>());
 
+  // {least, most} from Dream to Brutal, null where a level leaves the items as they are
   static {
-    floors("chests/buried_treasure",
-        new Floor(7, Items.IRON_INGOT),
-        new Floor(2, Items.GOLD_INGOT),
-        new Floor(4, Items.COOKED_SALMON, Items.COOKED_COD));
-    floors("chests/ruined_portal",
-        new Floor(1, Items.FLINT_AND_STEEL, Items.FIRE_CHARGE));
-    floors("chests/shipwreck_supply",
-        new Floor(3, Items.CARROT),
-        new Floor(6, Items.WHEAT));
-    floors("chests/shipwreck_treasure",
-        new Floor(7, Items.IRON_INGOT),
-        new Floor(2, Items.GOLD_INGOT));
-    for (String smith : new String[] {"armorer", "toolsmith", "weaponsmith"}) {
-      floors("chests/village/village_" + smith,
-          new Floor(4, Items.IRON_INGOT),
-          new Floor(2, Items.GOLD_INGOT),
-          new Floor(2, Items.APPLE));
+    levels(LootTables.BURIED_TREASURE_CHEST, new int[][] {{12, 16}, {9, 14}, {8, 10}, {7, 9}, {7, 7}}, Items.IRON_INGOT);
+    levels(LootTables.BURIED_TREASURE_CHEST, new int[][] {{3, 5}, {2, 4}, {0, 2}, {0, 1}, {0, 0}}, Items.DIAMOND);
+    levels(LootTables.BURIED_TREASURE_CHEST, new int[][] {{5, 8}, {3, 5}, {2, 3}, {2, 3}, {0, 1}},
+        Items.COOKED_SALMON, Items.COOKED_COD);
+    levels(LootTables.BURIED_TREASURE_CHEST, new int[][] {{2, 3}, {1, 2}, {0, 1}, {0, 0}, {0, 0}}, Items.TNT);
+
+    levels(LootTables.SHIPWRECK_TREASURE_CHEST, new int[][] {{10, 14}, {8, 12}, {8, 10}, {7, 9}, {7, 7}}, Items.IRON_INGOT);
+    levels(LootTables.SHIPWRECK_TREASURE_CHEST, new int[][] {{3, 4}, {1, 3}, {0, 2}, {0, 1}, {0, 0}}, Items.DIAMOND);
+    levels(LootTables.SHIPWRECK_TREASURE_CHEST, new int[][] {{2, 4}, {1, 3}, {0, 2}, {0, 2}, {0, 2}}, Items.GOLD_INGOT);
+
+    levels(LootTables.SHIPWRECK_SUPPLY_CHEST, new int[][] {{12, 16}, {8, 11}, {5, 8}, {4, 6}, {3, 4}}, Items.CARROT);
+    levels(LootTables.SHIPWRECK_SUPPLY_CHEST, new int[][] {{24, 30}, {15, 20}, {9, 12}, {6, 8}, {6, 6}}, Items.WHEAT);
+
+    // all four chests together, see DesertTempleLoot
+    levels(LootTables.DESERT_PYRAMID_CHEST, new int[][] {{12, 15}, {10, 12}, {8, 10}, {7, 9}, {7, 8}}, Items.IRON_INGOT);
+    levels(LootTables.DESERT_PYRAMID_CHEST, new int[][] {{28, 35}, {22, 28}, {15, 21}, {14, 17}, {8, 11}}, Items.ROTTEN_FLESH);
+    levels(LootTables.DESERT_PYRAMID_CHEST, new int[][] {{2, 3}, {1, 2}, {0, 1}, {0, 1}, {0, 1}}, Items.GOLDEN_APPLE);
+    levels(LootTables.DESERT_PYRAMID_CHEST, new int[][] {null, null, {0, 2}, {0, 1}, {0, 0}}, Items.DIAMOND);
+
+    for (Identifier smith : SMITHS) {
+      levels(smith, new int[][] {{10, 12}, {7, 9}, {4, 6}, null, null}, Items.IRON_INGOT);
     }
+
+    // only the seed's own portal
+    levels(LootTables.RUINED_PORTAL_CHEST, new int[][] {{54, 65}, {36, 53}, {27, 35}, {27, 35}, {27, 27}}, Items.IRON_NUGGET);
+    levels(LootTables.RUINED_PORTAL_CHEST, new int[][] {null, null, {2, 2}, {1, 1}, {0, 1}}, Items.GOLDEN_APPLE);
+    levels(LootTables.RUINED_PORTAL_CHEST, new int[][] {{1, 1}, {1, 1}, null, null, null}, Items.ENCHANTED_GOLDEN_APPLE);
   }
 
   private TascadeLoot() {
   }
 
-  private static void floors(String table, Floor... floors) {
-    FLOORS.put(new Identifier("minecraft", table), Arrays.asList(floors));
+  private static void levels(Identifier table, int[][] amounts, Item... items) {
+    LootRange[] ranges = new LootRange[amounts.length];
+    for (int i = 0; i < amounts.length; i++) {
+      // Dream and Easy keep lucky rolls
+      boolean trims = i + 1 >= WorldSeeds.MEDIUM;
+      if (amounts[i] != null) ranges[i] = new LootRange(amounts[i][0], amounts[i][1], trims, items);
+    }
+    LEVELS.computeIfAbsent(table, id -> new ArrayList<>()).add(ranges);
+  }
+
+  static List<LootRange> ranges(Identifier table, int difficulty) {
+    List<LootRange> ranges = new ArrayList<>();
+    for (LootRange[] levels : LEVELS.get(table)) {
+      if (levels[difficulty - 1] != null) ranges.add(levels[difficulty - 1]);
+    }
+    return ranges;
   }
 
   public static void track(Identifier id, LootTable table) {
-    List<Floor> floors = FLOORS.get(id);
-    if (floors != null && table != LootTable.EMPTY) {
-      TABLES.put(table, floors);
+    if (LEVELS.containsKey(id) && table != LootTable.EMPTY) {
+      TABLES.put(table, id);
     }
   }
 
-  public static void topUp(LootTable table, List<ItemStack> loot) {
-    List<Floor> floors = TABLES.get(table);
-    if (floors == null) {
+  public static void adjust(LootTable table, List<ItemStack> loot, LootContext context, BlockPos pos) {
+    Identifier id = TABLES.get(table);
+    if (id == null || DesertTempleLoot.isDesertTempleTable(id)) {
       return;
     }
-    for (Floor floor : floors) {
-      ItemStack shortfall = floor.shortfall(loot);
-      if (shortfall != null) loot.add(shortfall);
-    }
+    adjust(id, loot, context, WorldSeeds.difficulty(), pos != null && pos.equals(WorldSeeds.portalChest()));
   }
 
-  public static void topUpSeedPortal(BlockPos pos, List<ItemStack> loot, Random random) {
-    // always drawn in this order, whatever the chest rolled
-    if (pos.equals(WorldSeeds.lavaPortalChest())) {
-      topUp(loot, new Floor(PORTAL_NUGGETS + random.nextInt(PORTAL_NUGGETS_SPREAD + 1), Items.IRON_NUGGET));
-    }
-    if (pos.equals(WorldSeeds.portalChest())) {
-      topUp(loot, new Floor(random.nextInt(PORTAL_GOLDEN_APPLES + 1), Items.GOLDEN_APPLE));
-    }
-  }
-
-  private static void topUp(List<ItemStack> loot, Floor floor) {
-    ItemStack shortfall = floor.shortfall(loot);
-    // up to 65 nuggets is more than one stack
-    while (shortfall != null && !shortfall.isEmpty()) {
-      loot.add(shortfall.split(shortfall.getMaxCount()));
-    }
-  }
-
-  static final class Floor {
-    final int min;
-    final Item[] items;
-
-    Floor(int min, Item... items) {
-      this.min = min;
-      this.items = items;
-    }
-
-    ItemStack shortfall(List<ItemStack> loot) {
-      int have = 0;
-      for (ItemStack stack : loot) {
-        if (counts(stack.getItem())) {
-          have += stack.getCount();
-        }
+  static void adjust(Identifier table, List<ItemStack> loot, LootContext context, int difficulty, boolean seedPortal) {
+    boolean portal = LootTables.RUINED_PORTAL_CHEST.equals(table);
+    if (!portal || seedPortal) {
+      for (LootRange range : ranges(table, difficulty)) {
+        range.apply(loot, context.getRandom());
       }
-      return have < min ? new ItemStack(items[0], min - have) : null;
     }
+    if (portal) {
+      LootRange.atLeast(1, Items.FLINT_AND_STEEL, Items.FIRE_CHARGE).apply(loot, context.getRandom());
+      if (seedPortal) addGoldenTool(loot, context, difficulty);
+    }
+    if (difficulty > WorldSeeds.MEDIUM && SMITHS.contains(table) && !hasPickaxe(loot)) {
+      LootRange.atLeast(3, Items.IRON_INGOT).apply(loot, context.getRandom());
+    }
+  }
 
-    private boolean counts(Item item) {
-      for (Item counted : items) {
-        if (counted == item) {
-          return true;
-        }
-      }
-      return false;
-    }
+  private static boolean hasPickaxe(List<ItemStack> loot) {
+    return LootRange.count(loot, Items.IRON_PICKAXE) > 0 || LootRange.count(loot, Items.DIAMOND) >= 3;
+  }
+
+  private static void addGoldenTool(List<ItemStack> loot, LootContext context, int difficulty) {
+    if (difficulty > WorldSeeds.MEDIUM) return;
+    Item[] tools = difficulty == WorldSeeds.MEDIUM ? GOLDEN_TOOLS : new Item[] {Items.GOLDEN_AXE};
+    if (LootRange.count(loot, tools) > 0) return;
+    loot.add(ENCHANT.apply(new ItemStack(tools[context.getRandom().nextInt(tools.length)]), context));
   }
 }
