@@ -98,8 +98,8 @@ public class RaceWaitScreen extends Screen implements MatchChatDock {
         if (picture != null) {
             TascadeScreen.drawCover(matrices, picture, SEED_PICTURE_WIDTH, SEED_PICTURE_HEIGHT, screen.width, screen.height);
             fill(matrices, 0, 0, screen.width, screen.height, 0x60000000);
-        } else if (seconds < 0) {
-            // opaque while waiting so whoever loads first can't study the spawn
+        } else if (seconds < 0 || RunState.isRoom()) {
+            // opaque while waiting so whoever loads first can't study the spawn, and all the way to GO for a room's custom seed
             screen.renderBackgroundTexture(0);
         } else {
             screen.renderBackground(matrices);
