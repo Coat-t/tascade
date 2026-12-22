@@ -4,6 +4,8 @@ Cool speedrunning mod for Minecraft 1.16.1 Fabric.
 
 Race against an opponent in a singleplayer world just like in mcsrranked, play solo mode, or create a custom room to have fun with your friends!
 
+Join our [Discord server](https://discord.com/invite/DcXrj9sZfG)
+
 ## Not for speedrun.com
 
 Tascade is purely for fun and practice. It is **not** a legal mod for runs submitted to speedrun.com, and it never will be. To keep runs fair and fun, it changes loot tables, piglin barters, mob spawns etc. Don't use it for runs you plan to submit.
@@ -47,6 +49,7 @@ There are two main ways to contribute to the development of Tascade, by reportin
 If your contribution contains AI-generated content, please specify which tool you used and how AI was involved in it. 
 
 Help translating Tascade on [Crowdin](https://crowdin.com/project/tascade)!
+
 
 ## License
 
