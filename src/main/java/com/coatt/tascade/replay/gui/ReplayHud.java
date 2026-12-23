@@ -26,13 +26,6 @@ public final class ReplayHud {
         int width = client.getWindow().getScaledWidth();
         int height = client.getWindow().getScaledHeight();
 
-        String action = player.recentAction();
-        if (action != null) {
-            int w = text.getWidth(action);
-            int y = height / 2 + 24;
-            DrawableHelper.fill(matrices, width / 2 - w / 2 - 4, y - 3, width / 2 + w / 2 + 4, y + 11, Colors.HUD_PANEL);
-            text.drawWithShadow(matrices, action, width / 2f - w / 2f, y, Colors.TEXT);
-        }
         if (!client.options.debugEnabled) renderInfo(matrices, player);
 
         String state = player.isPlaying() ? "Playing " + player.speedLabel() : "Paused";
@@ -43,6 +36,16 @@ public final class ReplayHud {
         String second = view + (resolution != null ? "  ·  " + resolution : "") + "  ·  Esc: controls";
         int widest = Math.max(text.getWidth(first), text.getWidth(second));
         int y = width - 4 - widest < width / 2 + 96 ? height - 72 : height - 22;
+
+        String action = player.recentAction();
+        if (action != null) {
+            int w = text.getWidth(action);
+            // on small screens the timeline sits higher, stay above it
+            int popupY = Math.min(height / 2 + 40, y - 26);
+            DrawableHelper.fill(matrices, width / 2 - w / 2 - 4, popupY - 3, width / 2 + w / 2 + 4, popupY + 11, Colors.HUD_PANEL);
+            text.drawWithShadow(matrices, action, width / 2f - w / 2f, popupY, Colors.TEXT);
+        }
+
         drawRight(matrices, text, first, width - 4, y, Colors.TEXT);
         drawRight(matrices, text, second, width - 4, y + 10, Colors.MUTED);
 
