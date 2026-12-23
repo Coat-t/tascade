@@ -8,7 +8,7 @@ import net.minecraft.client.util.math.MatrixStack;
 
 @Environment(EnvType.CLIENT)
 public final class TableScroll {
-    static final int BAR_WIDTH = 4;
+    public static final int BAR_WIDTH = 4;
     static final int BAR_GAP = 6;
     private static final int ROWS_PER_NOTCH = 3;
     private static final int MIN_THUMB_HEIGHT = 8;
@@ -23,7 +23,7 @@ public final class TableScroll {
     private int shownRows;
     private int grabbedAt = -1;
 
-    int firstRow(int rows, int shownRows) {
+    public int firstRow(int rows, int shownRows) {
         firstRow = Math.max(0, Math.min(firstRow, rows - shownRows));
         return firstRow;
     }
@@ -36,7 +36,7 @@ public final class TableScroll {
         firstRow = 0;
     }
 
-    void renderBar(MatrixStack matrices, int x, int top, int bottom, int rows, int shownRows, int mouseX, int mouseY) {
+    public void renderBar(MatrixStack matrices, int x, int top, int bottom, int rows, int shownRows, int mouseX, int mouseY) {
         this.rows = rows;
         this.shownRows = shownRows;
         hasBar = rows > shownRows;
