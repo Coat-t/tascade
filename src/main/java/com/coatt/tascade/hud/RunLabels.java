@@ -57,6 +57,12 @@ public final class RunLabels {
                 : String.format("%02d:%02d.%03d", minutes, seconds, millis);
     }
 
+    // to the second: "14:42", "1:02:04"
+    public static String clock(long ms) {
+        String time = time(ms);
+        return time.substring(0, time.length() - 4);
+    }
+
     // signed, to a tenth: "-13.7", "+1:02.4"
     public static String gap(long ms) {
         return (ms <= -50 ? "-" : ms >= 50 ? "+" : "") + tenths(Math.abs(ms));

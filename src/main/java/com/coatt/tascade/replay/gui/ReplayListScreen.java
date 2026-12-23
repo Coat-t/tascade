@@ -28,7 +28,8 @@ public final class ReplayListScreen extends TascadeScreen {
     private static final int PANEL_TOP = 28;
     private static final int PADDING = 6;
     private static final int TOP = PANEL_TOP + PADDING + 1;
-    private static final int BUTTON_WIDTH = 80;
+    private static final int MAX_BUTTON_WIDTH = 80;
+    private static final int MIN_MATCH_WIDTH = 50;
     private static final int GAP = 6;
 
     private final Screen parent;
@@ -52,17 +53,18 @@ public final class ReplayListScreen extends TascadeScreen {
         entries = ReplayStorage.list();
         if (selected >= entries.size()) selected = -1;
         int y = this.height - 30;
-        this.addButton(new ButtonWidget(LEFT, y, BUTTON_WIDTH, 20, new LiteralText("Back"), b -> onClose()));
-        this.addButton(new ButtonWidget(LEFT + BUTTON_WIDTH + GAP, y, BUTTON_WIDTH, 20, new LiteralText("Open folder"), b -> {
+        int buttonWidth = Math.min(MAX_BUTTON_WIDTH, (this.width - 2 * LEFT - 3 * GAP) / 4);
+        this.addButton(new ButtonWidget(LEFT, y, buttonWidth, 20, new LiteralText("Back"), b -> onClose()));
+        this.addButton(new ButtonWidget(LEFT + buttonWidth + GAP, y, buttonWidth, 20, new LiteralText("Open folder"), b -> {
             try {
                 Files.createDirectories(ReplayStorage.directory());
             } catch (Exception ignored) {
             }
             Util.getOperatingSystem().open(ReplayStorage.directory().toFile());
         }));
-        int right = this.width - LEFT - BUTTON_WIDTH;
-        watchButton = this.addButton(new ButtonWidget(right, y, BUTTON_WIDTH, 20, new LiteralText("Watch"), b -> watch()));
-        deleteButton = this.addButton(new ButtonWidget(right - BUTTON_WIDTH - GAP, y, BUTTON_WIDTH, 20,
+        int right = this.width - LEFT - buttonWidth;
+        watchButton = this.addButton(new ButtonWidget(right, y, buttonWidth, 20, new LiteralText("Watch"), b -> watch()));
+        deleteButton = this.addButton(new ButtonWidget(right - buttonWidth - GAP, y, buttonWidth, 20,
                 new LiteralText("Delete"), b -> delete()));
         updateButtons();
     }
@@ -117,7 +119,7 @@ public final class ReplayListScreen extends TascadeScreen {
         } else {
             table = new TextTable();
             table.column("When");
-            table.column("Match");
+            table.column("Match").shrinks(MIN_MATCH_WIDTH);
             table.column("Result");
             table.column("Seed").optional();
             table.column("Time").alignRight();
@@ -141,12 +143,16 @@ public final class ReplayListScreen extends TascadeScreen {
         long started = meta.optLong("startedAt", entry.modifiedMs);
         String when = RunLabels.ago(Instant.ofEpochMilli(started).toString());
         String mode = !meta.has("mode") ? "?" : "RANKED".equals(meta.optString("mode")) ? "Ranked" : "Solo";
-        if (meta.has("opponentName")) mode = meta.optString("playerName", "Player") + " vs " + meta.optString("opponentName");
+        if (meta.has("opponentName")) {
+            // your own name only takes up room, someone else's replay needs theirs
+            String player = meta.optString("playerName", "Player");
+            mode = (player.equals(this.client.getSession().getUsername()) ? "" : player + " ") + "vs " + meta.optString("opponentName");
+        }
         String result = entry.complete ? ReplayControlScreen.outcome(meta) : "Cut off";
         int resultColor = resultColor(meta.optString("outcome", ""), entry.complete);
         String seed = meta.has("seedType") ? RunLabels.seedType(meta.optString("seedType")) : "";
         String time = meta.has("finalRtaMs") ? RunLabels.time(meta.optLong("finalRtaMs")) : "";
-        String length = meta.has("durationMs") ? RunLabels.time(meta.optLong("durationMs")) : "";
+        String length = meta.has("durationMs") ? RunLabels.clock(meta.optLong("durationMs")) : "";
         String size = String.format("%.1f MB", entry.sizeBytes / (1024.0 * 1024.0));
         return new TextTable.Cell[] {
                 cell(when, Colors.MUTED),

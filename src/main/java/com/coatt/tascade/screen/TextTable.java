@@ -18,6 +18,7 @@ import java.util.List;
 public final class TextTable {
     public static final int ROW_HEIGHT = 12;
     private static final int COLUMN_GAP = 12;
+    private static final int SQUEEZED_GAP = 8;
     private static final int ICON_SIZE = 10;
     private static final int ICON_GAP = 1;
 
@@ -40,6 +41,7 @@ public final class TextTable {
         private boolean optional = false;
         private boolean highlighted = false;
         private boolean tight = false;
+        private int minWidth = 0;
         private int indent = 0;
         private int x = 0;
         private int width = 0;
@@ -62,6 +64,12 @@ public final class TextTable {
         // stretching leaves the next column where it is
         public Column tight() {
             tight = true;
+            return this;
+        }
+
+        // when space is short, the gaps close up and this column is cut before optional ones go
+        public Column shrinks(int minWidth) {
+            this.minWidth = minWidth;
             return this;
         }
 
@@ -262,15 +270,24 @@ public final class TextTable {
             column.width = column.indent + width;
             column.shown = true;
         }
-        for (int i = columns.size() - 1; i >= 0 && totalWidth() > maxWidth; i--) {
+        Column shrinking = null;
+        for (Column column : columns) {
+            if (column.minWidth > 0) shrinking = column;
+        }
+        int spare = shrinking != null ? Math.max(0, shrinking.width - shrinking.minWidth) : 0;
+        int gap = shrinking != null ? SQUEEZED_GAP : COLUMN_GAP;
+        for (int i = columns.size() - 1; i >= 0 && totalWidth(gap) - spare > maxWidth; i--) {
             if (columns.get(i).optional) columns.get(i).shown = false;
         }
+        while (gap < COLUMN_GAP && totalWidth(gap + 1) <= maxWidth) gap++;
+        int over = totalWidth(gap) - maxWidth;
+        if (over > 0 && spare > 0) shrinking.width -= Math.min(over, spare);
 
         int gaps = -1;
         for (Column column : columns) {
             if (column.shown && !column.tight) gaps++;
         }
-        int spread = stretched && gaps > 0 ? Math.max(0, maxWidth - totalWidth()) / gaps : 0;
+        int spread = stretched && gaps > 0 ? Math.max(0, maxWidth - totalWidth(gap)) / gaps : 0;
 
         left = x;
         right = x;
@@ -278,14 +295,14 @@ public final class TextTable {
             if (!column.shown) continue;
             column.x = x;
             right = x + column.width;
-            x = right + COLUMN_GAP + (column.tight ? 0 : spread);
+            x = right + gap + (column.tight ? 0 : spread);
         }
     }
 
-    private int totalWidth() {
-        int width = -COLUMN_GAP;
+    private int totalWidth(int gap) {
+        int width = -gap;
         for (Column column : columns) {
-            if (column.shown) width += column.width + COLUMN_GAP;
+            if (column.shown) width += column.width + gap;
         }
         return width;
     }
@@ -293,6 +310,10 @@ public final class TextTable {
     private void draw(MatrixStack matrices, TextRenderer textRenderer, Column column, String text,
             int y, int color) {
         int x = column.x + column.indent;
+        int room = column.width - column.indent;
+        if (textRenderer.getWidth(text) > room) {
+            text = textRenderer.trimToWidth(text, room - textRenderer.getWidth("...")) + "...";
+        }
         if (column.alignRight) x = column.x + column.width - textRenderer.getWidth(text);
         textRenderer.drawWithShadow(matrices, text, x, y, TascadeScreen.withAlpha(color, alpha));
     }
