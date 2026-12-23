@@ -91,7 +91,8 @@ public final class ReplayHud {
 
     private static void drawRight(MatrixStack matrices, TextRenderer text, String line, int right, int y, int color) {
         int w = text.getWidth(line);
-        DrawableHelper.fill(matrices, right - w - 3, y - 2, right + 2, y + 9, 0x70000000);
+        // as tall as the line spacing, overlapping backgrounds would show as a darker strip
+        DrawableHelper.fill(matrices, right - w - 3, y - 1, right + 2, y + 9, 0x70000000);
         text.drawWithShadow(matrices, line, right - w, y, color);
     }
 }
