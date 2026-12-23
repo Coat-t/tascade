@@ -1,5 +1,6 @@
 package com.coatt.tascade.screen;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.hud.HudScale;
 import com.coatt.tascade.modifier.RunModifier;
 import com.coatt.tascade.modifier.RunModifiers;
@@ -12,7 +13,6 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.text.LiteralText;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.StringRenderable;
-import net.minecraft.util.Formatting;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,7 +29,6 @@ public class RoomModifierRulesScreen extends TascadeScreen {
     private static final int RULE_WIDTH = 70;
     private static final int STRIP_WIDTH = 2;
     private static final int ICON_SIZE = 16;
-    private static final int ROW_BACKGROUND = 0x90000000;
     private static final RunModifier.Type[] TYPE_ORDER = {
             RunModifier.Type.DECREASE, RunModifier.Type.INCREASE, RunModifier.Type.ALTERNATIVE};
 
@@ -107,8 +106,8 @@ public class RoomModifierRulesScreen extends TascadeScreen {
 
     private MutableText ruleLabel(RunModifier modifier) {
         String rule = settings.modifierRule(modifier.id);
-        if (RoomState.MOD_FORCE.equals(rule)) return new LiteralText("Forced").formatted(Formatting.GOLD);
-        if (RoomState.MOD_DISALLOW.equals(rule)) return new LiteralText("Disallowed").formatted(Formatting.RED);
+        if (RoomState.MOD_FORCE.equals(rule)) return Colors.text("Forced", Colors.HIGHLIGHT);
+        if (RoomState.MOD_DISALLOW.equals(rule)) return Colors.text("Disallowed", Colors.BAD);
         return new LiteralText("Allowed");
     }
 
@@ -159,9 +158,9 @@ public class RoomModifierRulesScreen extends TascadeScreen {
     public void render(MatrixStack matrices, int mouseX, int mouseY, float delta) {
         this.renderBackground(matrices);
         renderTopBar(matrices);
-        drawCenteredText(matrices, this.textRenderer, this.title, this.width / 2, TITLE_Y, QueueStatus.COLOR_ACCENT);
+        drawCenteredText(matrices, this.textRenderer, this.title, this.width / 2, TITLE_Y, Colors.ACCENT);
         String note = refusal != null ? refusal : "Forced ones are played by everyone; disallowed ones can't be picked.";
-        drawSmallCentered(matrices, note, this.width / 2, NOTE_Y, refusal != null ? QueueStatus.COLOR_ERROR : QueueStatus.COLOR_MUTED);
+        drawSmallCentered(matrices, note, this.width / 2, NOTE_Y, refusal != null ? Colors.BAD : Colors.MUTED);
 
         RunModifier hovered = null;
         float scale = HudScale.oneStepSmaller(this.client);
@@ -171,14 +170,14 @@ public class RoomModifierRulesScreen extends TascadeScreen {
             int y = LIST_TOP + i * ROW_HEIGHT - scroll;
             if (!rowInView(y)) continue;
             RunModifier modifier = modifiers.get(i);
-            fill(matrices, listLeft, y, listLeft + listWidth, y + ROW_HEIGHT - 2, ROW_BACKGROUND);
-            fill(matrices, listLeft, y, listLeft + STRIP_WIDTH, y + ROW_HEIGHT - 2, 0xFF000000 | modifier.type.color);
+            fill(matrices, listLeft, y, listLeft + listWidth, y + ROW_HEIGHT - 2, Colors.PANEL);
+            fill(matrices, listLeft, y, listLeft + STRIP_WIDTH, y + ROW_HEIGHT - 2, Colors.opaque(modifier.type.color));
             int iconX = listLeft + STRIP_WIDTH + 3;
             this.itemRenderer.renderInGui(modifier.icon(), iconX, y + (ROW_HEIGHT - 2 - ICON_SIZE) / 2);
             int textX = iconX + ICON_SIZE + 5;
             this.textRenderer.drawWithShadow(matrices, trim(modifier.name, textRight - textX, 1f), textX, y + 3,
-                    QueueStatus.COLOR_TEXT);
-            drawSmall(matrices, trim(modifier.description, textRight - textX, scale), textX, y + 14, QueueStatus.COLOR_MUTED);
+                    Colors.TEXT);
+            drawSmall(matrices, trim(modifier.description, textRight - textX, scale), textX, y + 14, Colors.MUTED);
             ruleButtons.get(i).render(matrices, mouseX, mouseY, delta);
             if (inList(mouseY) && mouseX >= listLeft && mouseX < textRight && mouseY >= y && mouseY < y + ROW_HEIGHT - 2) {
                 hovered = modifier;
@@ -191,8 +190,8 @@ public class RoomModifierRulesScreen extends TascadeScreen {
             int track = listBottom - LIST_TOP;
             int thumb = Math.max(8, track * track / (track + maxScroll));
             int thumbTop = LIST_TOP + (track - thumb) * scroll / maxScroll;
-            fill(matrices, barX, LIST_TOP, barX + 2, listBottom, 0x30FFFFFF);
-            fill(matrices, barX, thumbTop, barX + 2, thumbTop + thumb, 0x80FFFFFF);
+            fill(matrices, barX, LIST_TOP, barX + 2, listBottom, Colors.SCROLL_TRACK);
+            fill(matrices, barX, thumbTop, barX + 2, thumbTop + thumb, Colors.SCROLL_THUMB);
         }
         super.render(matrices, mouseX, mouseY, delta);
         if (hovered != null) this.renderTooltip(matrices, tooltip(hovered), mouseX, mouseY);
@@ -225,7 +224,7 @@ public class RoomModifierRulesScreen extends TascadeScreen {
         lines.addAll(this.textRenderer.wrapLines(new LiteralText(modifier.description), 180));
         RunModifier clash = forcedClash(modifier);
         if (clash != null && !RoomState.MOD_FORCE.equals(settings.modifierRule(modifier.id))) {
-            lines.add(new LiteralText("Can't be played with " + clash.name).formatted(Formatting.GRAY));
+            lines.add(Colors.text("Can't be played with " + clash.name, Colors.MUTED));
         }
         return lines;
     }
@@ -234,15 +233,6 @@ public class RoomModifierRulesScreen extends TascadeScreen {
         int fits = (int) (width / scale);
         if (this.textRenderer.getWidth(text) <= fits) return text;
         return this.textRenderer.trimToWidth(text, Math.max(0, fits - this.textRenderer.getWidth("..."))) + "...";
-    }
-
-    private void drawSmall(MatrixStack matrices, String text, int x, int y, int color) {
-        float scale = HudScale.oneStepSmaller(this.client);
-        matrices.push();
-        matrices.translate(HudScale.snapToScreenPixel(this.client, x), HudScale.snapToScreenPixel(this.client, y), 0);
-        matrices.scale(scale, scale, 1f);
-        this.textRenderer.drawWithShadow(matrices, text, 0, 0, color);
-        matrices.pop();
     }
 
     private void drawSmallCentered(MatrixStack matrices, String text, int center, int y, int color) {

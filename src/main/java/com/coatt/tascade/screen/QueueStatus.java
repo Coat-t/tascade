@@ -1,13 +1,9 @@
 package com.coatt.tascade.screen;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.network.RunState;
 
 public final class QueueStatus {
-    public static final int COLOR_ACCENT = 0x7FFFD4;
-    public static final int COLOR_TEXT = 16777215;
-    public static final int COLOR_MUTED = 10066329;
-    public static final int COLOR_ERROR = 16733525;
-
     private QueueStatus() {}
 
     public static boolean matchFound() {
@@ -48,6 +44,6 @@ public final class QueueStatus {
     }
 
     public static int connectionColor() {
-        return RunState.connected ? COLOR_MUTED : COLOR_ERROR;
+        return RunState.connected ? Colors.MUTED : Colors.BAD;
     }
 }

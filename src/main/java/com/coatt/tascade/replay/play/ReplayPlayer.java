@@ -1,5 +1,6 @@
 package com.coatt.tascade.replay.play;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.TascadeConfig;
 import com.coatt.tascade.hud.RunLabels;
 import com.coatt.tascade.mixin.access.ChatHudInvoker;
@@ -772,19 +773,19 @@ public final class ReplayPlayer {
             if (rta >= 0 && raceStart >= 0) at = raceStart + rta;
             switch (marker.type) {
                 case "race_start":
-                    list.add(new Marker(at, "Race start", 0xFFFFFF, true));
+                    list.add(new Marker(at, "Race start", Colors.TEXT, true));
                     break;
                 case "split":
-                    list.add(new Marker(at, RunLabels.split(marker.name).getString(), 0xFFD24A, true));
+                    list.add(new Marker(at, RunLabels.split(marker.name).getString(), Colors.HIGHLIGHT, true));
                     break;
                 case "goal":
-                    list.add(new Marker(at, titleCase(marker.name), 0x7FD8FF, false));
+                    list.add(new Marker(at, titleCase(marker.name), Colors.TEXT, false));
                     break;
                 case "opponent_split":
-                    list.add(new Marker(at, opponent() + ": " + RunLabels.split(marker.name).getString(), 0xC08AFF, true));
+                    list.add(new Marker(at, opponent() + ": " + RunLabels.split(marker.name).getString(), Colors.BAD, true));
                     break;
                 case "opponent_goal":
-                    list.add(new Marker(at, opponent() + ": " + titleCase(marker.name), 0xC08AFF, false));
+                    list.add(new Marker(at, opponent() + ": " + titleCase(marker.name), Colors.BAD, false));
                     break;
                 case "advancement": {
                     String title = marker.name;
@@ -792,17 +793,17 @@ public final class ReplayPlayer {
                         title = net.minecraft.text.Text.Serializer.fromJson(marker.extra.optString("title", "\"\"")).getString();
                     } catch (RuntimeException ignored) {
                     }
-                    list.add(new Marker(at, title, 0x7CE36B, false));
+                    list.add(new Marker(at, title, Colors.GOOD, false));
                     break;
                 }
                 case "death":
-                    list.add(new Marker(at, "Died", 0xFF5555, true));
+                    list.add(new Marker(at, "Died", Colors.BAD, true));
                     break;
                 case "death_reset":
-                    list.add(new Marker(at, "Death Reset", 0xFFAA00, true));
+                    list.add(new Marker(at, "Death Reset", Colors.HIGHLIGHT, true));
                     break;
                 case "run_end":
-                    list.add(new Marker(at, "Run ended", 0xFFFFFF, true));
+                    list.add(new Marker(at, "Run ended", Colors.TEXT, true));
                     break;
                 default:
                     break;
@@ -826,13 +827,13 @@ public final class ReplayPlayer {
             int color;
             String name;
             if (World.NETHER.equals(dimension)) {
-                color = 0xB3412F;
+                color = Colors.NETHER;
                 name = "Nether";
             } else if (World.END.equals(dimension)) {
-                color = 0x8C6BB1;
+                color = Colors.END;
                 name = "End";
             } else {
-                color = 0x4E9A4A;
+                color = Colors.OVERWORLD;
                 name = "Overworld";
             }
             list.add(new Band(start, end, color, name));

@@ -1,5 +1,6 @@
 package com.coatt.tascade.screen;
 
+import com.coatt.tascade.Colors;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.screen.Screen;
@@ -31,7 +32,7 @@ public abstract class PagedScreen extends BackendScreen {
     @Override
     protected void init() {
         super.init();
-        int x = LEFT + BACK_WIDTH + BUTTON_GAP;
+        int x = EDGE + BACK_WIDTH + BUTTON_GAP;
         int y = buttonRowY();
         this.addButton(new ButtonWidget(x, y, OPTION_WIDTH, 20, new LiteralText(optionLabel()), buttonWidget -> {
             nextOption();
@@ -74,6 +75,6 @@ public abstract class PagedScreen extends BackendScreen {
         super.render(matrices, mouseX, mouseY, delta);
         String label = data() != null ? page + " / " + totalPages() : String.valueOf(page);
         int center = previousButton.x + ARROW_WIDTH + PAGE_LABEL_WIDTH / 2;
-        this.drawCenteredString(matrices, this.textRenderer, label, center, buttonRowY() + 6, QueueStatus.COLOR_TEXT);
+        this.drawCenteredString(matrices, this.textRenderer, label, center, buttonRowY() + 6, Colors.TEXT);
     }
 }

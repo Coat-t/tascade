@@ -1,110 +1,38 @@
 package com.coatt.tascade.screen;
 
-import com.coatt.tascade.chat.MatchChatDock;
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.chat.MatchChatOverlay;
-import com.coatt.tascade.finish.RunFinish;
 import com.coatt.tascade.finish.RunSummary;
 import com.coatt.tascade.hud.RunLabels;
 import com.coatt.tascade.network.RoomState;
 import com.coatt.tascade.network.TascadeClient;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.screen.TitleScreen;
-import net.minecraft.client.gui.widget.AbstractButtonWidget;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.util.Rect2i;
 import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.text.LiteralText;
-import net.minecraft.text.StringRenderable;
-import net.minecraft.util.math.MathHelper;
 
 import java.util.List;
 import java.util.Map;
 
+import static com.coatt.tascade.screen.TextTable.cell;
+
 @Environment(EnvType.CLIENT)
-public class RoomResultScreen extends TascadeScreen implements MatchChatDock {
-    private static final long FADE_MS = 600;
-    private static final int LEFT = 14;
-    private static final int LINE = 12;
-    private static final int COLUMN_GAP = 16;
+public class RoomResultScreen extends ResultScreen {
     private static final int FACE_SIZE = 8;
     private static final int FACE_INDENT = FACE_SIZE + 3;
-    private static final int TABLE_GAP = 12;
-    private static final int COLOR_FIRST = 0xFFAA00;
 
-    private final RunSummary summary;
-    private final long openedAt = System.currentTimeMillis();
     private final TableScroll scroll = new TableScroll();
-    private int contentRight = 0;
 
     public RoomResultScreen(RunSummary summary) {
-        super(summary.title());
-        this.summary = summary;
+        super(summary);
     }
 
     @Override
     protected void init() {
-        this.addButton(new ButtonWidget(
-                LEFT,
-                this.height - 20 - 10,
-                100,
-                20,
-                new LiteralText("Back to Lobby"),
-                buttonWidget -> {
-                    if (this.client.world != null) {
-                        this.client.world.disconnect();
-                        this.client.disconnect();
-                    }
-                    this.client.openScreen(new TitleScreen());
-                }
-        ));
-        this.addButton(new ButtonWidget(
-                LEFT + 110,
-                this.height - 20 - 10,
-                100,
-                20,
-                new LiteralText("Spectate"),
-                buttonWidget -> this.onClose()
-        ));
+        leaveButtons("Back to Lobby");
     }
 
     @Override
-    public void onClose() {
-        RunFinish.clearTitle(this.client);
-        this.client.openScreen(null);
-    }
-
-    @Override
-    protected float backgroundAlpha() {
-        return fade();
-    }
-
-    @Override
-    public void render(MatrixStack matrices, int mouseX, int mouseY, float delta) {
-        float alpha = fade();
-        this.renderBackground(matrices);
-        contentRight = LEFT + 2 * this.textRenderer.getWidth(summary.title());
-        for (AbstractButtonWidget button : this.buttons) button.setAlpha(alpha);
-
-        // whole-number scale keeps the pixel font crisp
-        matrices.push();
-        matrices.scale(2f, 2f, 1f);
-        this.textRenderer.drawWithShadow(matrices, summary.title(), LEFT / 2f, LEFT / 2f,
-                withAlpha(QueueStatus.COLOR_TEXT, alpha));
-        matrices.pop();
-
-        int y = LEFT + 24;
-        y = line(matrices, summary.subtitle(), y, QueueStatus.COLOR_TEXT, alpha);
-        y = line(matrices, new LiteralText(context()), y, QueueStatus.COLOR_MUTED, alpha);
-        y = line(matrices, new LiteralText(summary.reason()), y, QueueStatus.COLOR_MUTED, alpha);
-        y = line(matrices, new LiteralText(raceStatus()), y, QueueStatus.COLOR_TEXT, alpha);
-
-        standings(matrices, y + 8, mouseX, mouseY, alpha);
-
-        super.render(matrices, mouseX, mouseY, delta);
-    }
-
-    private String context() {
+    protected String context() {
         RoomState.Room room = RoomState.room();
         StringBuilder context = new StringBuilder(room != null ? room.settings.name : "Custom room");
         if (summary.seedType != null && !summary.seedType.isEmpty()) {
@@ -112,6 +40,66 @@ public class RoomResultScreen extends TascadeScreen implements MatchChatDock {
         }
         if (room != null) context.append(" · ").append(room.settings.goalLabel());
         return context.toString();
+    }
+
+    @Override
+    protected void renderResult(MatrixStack matrices, int top, int mouseX, int mouseY) {
+        List<RoomState.Standing> standings = RoomState.standings();
+        String status = raceStatus();
+        int x = LEFT + PADDING;
+        int maxWidth = Math.max(120, this.width - 2 * LEFT - 2 * PADDING - GAP - MatchChatOverlay.dockedWidth(this.client));
+        TextTable table = standings(standings);
+        int tableTop = top + PADDING + LINE + 3;
+        int fit = (contentBottom() - PADDING + 3 - tableTop) / TextTable.ROW_HEIGHT - 1;
+        int shown = Math.min(standings.size(), fit);
+        int barWidth = standings.size() > fit ? TableScroll.BAR_GAP + TableScroll.BAR_WIDTH : 0;
+        int width = Math.max(this.textRenderer.getWidth(status), table.width(this.textRenderer, maxWidth - barWidth) + barWidth);
+        int bottom = standings.isEmpty() ? tableTop + LINE - 3 + PADDING : tableTop + (shown + 1) * TextTable.ROW_HEIGHT - 3 + PADDING;
+
+        panel(matrices, LEFT, top, x + width + PADDING, bottom);
+        text(matrices, status, x, top + PADDING, Colors.TEXT);
+        sideLeft = x + width + PADDING + GAP;
+        sideTop = top;
+        if (standings.isEmpty()) {
+            text(matrices, "No standings yet", x, tableTop, Colors.MUTED);
+            return;
+        }
+        table.stretch().alpha(alpha).render(matrices, this.textRenderer, x, tableTop, width, contentBottom() - PADDING + 3,
+                mouseX, mouseY, false, scroll);
+
+        if (alpha < 1f) return;
+        // faces can't fade with the text
+        for (int i = table.firstShownRow(); i < table.firstShownRow() + table.shownRows(); i++) {
+            PlayerHeads.draw(matrices, standings.get(i).uuid, table.cellX(1), table.rowY(i) - 1, FACE_SIZE);
+        }
+    }
+
+    private static TextTable standings(List<RoomState.Standing> standings) {
+        String me = TascadeClient.getInstance().getPlayerUuid();
+        TextTable table = new TextTable();
+        table.column("#").alignRight().tight();
+        table.column("Player").indent(FACE_INDENT);
+        table.column("Time");
+        Long first = null;
+        for (RoomState.Standing standing : standings) {
+            if (standing.rtaMs != null) first = first == null ? standing.rtaMs : Math.min(first, standing.rtaMs);
+        }
+        boolean gaps = false;
+        for (RoomState.Standing standing : standings) gaps |= standing.rtaMs != null && standing.rtaMs > first;
+        if (gaps) table.column("Behind").alignRight().optional();
+
+        for (int i = 0; i < standings.size(); i++) {
+            RoomState.Standing standing = standings.get(i);
+            boolean mine = standing.uuid.equals(me);
+            if (mine) table.mark(i);
+            boolean finished = standing.rtaMs != null;
+            table.row(
+                    cell(place(standing, standings), standing.place != null && standing.place == 1 ? Colors.HIGHLIGHT : Colors.MUTED),
+                    cell(standing.username, mine ? Colors.ACCENT : Colors.TEXT),
+                    cell(finished ? RunLabels.time(standing.rtaMs) : status(standing), finished ? Colors.TEXT : Colors.MUTED),
+                    cell(finished && standing.rtaMs > first ? RunLabels.gap(standing.rtaMs - first) : "", Colors.MUTED));
+        }
+        return table;
     }
 
     private String raceStatus() {
@@ -149,49 +137,6 @@ public class RoomResultScreen extends TascadeScreen implements MatchChatDock {
                 : String.format("%02d:%02d", seconds / 60, seconds % 60);
     }
 
-    private void standings(MatrixStack matrices, int y, int mouseX, int mouseY, float alpha) {
-        List<RoomState.Standing> standings = RoomState.standings();
-        if (standings.isEmpty()) {
-            line(matrices, new LiteralText("No standings yet"), y, QueueStatus.COLOR_MUTED, alpha);
-            return;
-        }
-        String me = TascadeClient.getInstance().getPlayerUuid();
-        TextTable table = new TextTable();
-        table.column("#").alignRight();
-        table.column("Player").indent(FACE_INDENT);
-        table.column("Time");
-        int[] widths = {this.textRenderer.getWidth("#"), this.textRenderer.getWidth("Player") + FACE_INDENT,
-                this.textRenderer.getWidth("Time")};
-        for (RoomState.Standing standing : standings) {
-            boolean mine = standing.uuid.equals(me);
-            String place = place(standing, standings);
-            String name = standing.username;
-            String time = standing.rtaMs != null ? RunLabels.time(standing.rtaMs) : status(standing);
-            int placeColor = standing.place != null && standing.place == 1 ? COLOR_FIRST : QueueStatus.COLOR_MUTED;
-            int timeColor = standing.rtaMs != null ? QueueStatus.COLOR_TEXT : QueueStatus.COLOR_MUTED;
-            table.row(
-                    TextTable.cell(place, withAlpha(placeColor, alpha)),
-                    TextTable.cell(name, withAlpha(mine ? QueueStatus.COLOR_ACCENT : QueueStatus.COLOR_TEXT, alpha)),
-                    TextTable.cell(time, withAlpha(timeColor, alpha)));
-            widths[0] = Math.max(widths[0], this.textRenderer.getWidth(place));
-            widths[1] = Math.max(widths[1], this.textRenderer.getWidth(name) + FACE_INDENT);
-            widths[2] = Math.max(widths[2], this.textRenderer.getWidth(time));
-        }
-
-        int maxWidth = Math.max(120, this.width - 2 * LEFT - COLUMN_GAP * 2 - MatchChatOverlay.dockedWidth(this.client));
-        int bottom = this.height - 20 - 10 - 6;
-        table.render(matrices, this.textRenderer, LEFT, y, maxWidth, bottom, mouseX, mouseY, false, scroll);
-        int tableWidth = widths[0] + widths[1] + widths[2] + 2 * TABLE_GAP
-                + TableScroll.BAR_GAP + TableScroll.BAR_WIDTH;
-        contentRight = Math.max(contentRight, LEFT + Math.min(tableWidth, maxWidth));
-
-        if (alpha < 1f) return;
-        // faces can't fade with the text
-        for (int i = table.firstShownRow(); i < table.firstShownRow() + table.shownRows(); i++) {
-            PlayerHeads.draw(matrices, standings.get(i).uuid, table.cellX(1), table.rowY(i) - 1, FACE_SIZE);
-        }
-    }
-
     private static String place(RoomState.Standing standing, List<RoomState.Standing> all) {
         if (standing.finished()) return String.valueOf(standing.place);
         if (RoomState.STATUS_DNF.equals(standing.status)) return "-";
@@ -224,20 +169,6 @@ public class RoomResultScreen extends TascadeScreen implements MatchChatDock {
         return latest;
     }
 
-    private int line(MatrixStack matrices, StringRenderable text, int y, int rgb, float alpha) {
-        this.textRenderer.drawWithShadow(matrices, text, LEFT, y, withAlpha(rgb, alpha));
-        contentRight = Math.max(contentRight, LEFT + this.textRenderer.getWidth(text));
-        return y + LINE;
-    }
-
-    @Override
-    public Rect2i matchChatArea() {
-        int right = this.width - LEFT;
-        int left = Math.max(contentRight + COLUMN_GAP * 2, right - MatchChatOverlay.dockedWidth(this.client));
-        int top = LEFT + 24;
-        return new Rect2i(left, top, right - left, this.height - 10 - top);
-    }
-
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double amount) {
         return scroll.mouseScrolled(amount) || super.mouseScrolled(mouseX, mouseY, amount);
@@ -256,15 +187,5 @@ public class RoomResultScreen extends TascadeScreen implements MatchChatDock {
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
         return scroll.mouseReleased() | super.mouseReleased(mouseX, mouseY, button);
-    }
-
-    private float fade() {
-        return MathHelper.clamp((System.currentTimeMillis() - openedAt) / (float) FADE_MS, 0f, 1f);
-    }
-
-    // alpha below 4 renders fully opaque, so the fade starts from 5
-    private static int withAlpha(int rgb, float alpha) {
-        int a = Math.max(5, Math.round(alpha * 255));
-        return (a << 24) | (rgb & 0xFFFFFF);
     }
 }

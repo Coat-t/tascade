@@ -1,5 +1,6 @@
 package com.coatt.tascade.screen;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.network.RunState;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -37,7 +38,7 @@ public class SeedChangeScreen extends Screen {
     @Override
     public void render(MatrixStack matrices, int mouseX, int mouseY, float delta) {
         this.renderBackground(matrices);
-        this.drawCenteredText(matrices, this.textRenderer, this.title, this.width / 2, 70, 16777215);
+        this.drawCenteredText(matrices, this.textRenderer, this.title, this.width / 2, 70, Colors.TEXT);
         super.render(matrices, mouseX, mouseY, delta);
     }
 }

@@ -1,5 +1,6 @@
 package com.coatt.tascade.screen;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.network.UpdateCheck;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -44,7 +45,7 @@ public class UpdateRequiredScreen extends TascadeScreen {
     int y = this.height / 2 - 10 - lines.length * LINE_HEIGHT;
     for (int i = 0; i < lines.length; i++) {
       drawCenteredString(matrices, this.textRenderer, lines[i], this.width / 2, y + i * LINE_HEIGHT,
-              i == 0 ? QueueStatus.COLOR_TEXT : QueueStatus.COLOR_MUTED);
+              i == 0 ? Colors.TEXT : Colors.MUTED);
     }
     super.render(matrices, mouseX, mouseY, delta);
   }

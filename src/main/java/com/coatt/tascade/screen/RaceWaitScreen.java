@@ -1,5 +1,6 @@
 package com.coatt.tascade.screen;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.Main;
 import com.coatt.tascade.chat.MatchChatDock;
 import com.coatt.tascade.chat.MatchChatOverlay;
@@ -105,10 +106,10 @@ public class RaceWaitScreen extends Screen implements MatchChatDock {
             screen.renderBackground(matrices);
         }
 
-        drawCentered(screen, matrices, heading, screen.height / 2 - 20, 16777215);
+        drawCentered(screen, matrices, heading, screen.height / 2 - 20, Colors.TEXT);
 
         if (RunState.seedType != null && !RunState.seedType.isEmpty()) {
-            drawCentered(screen, matrices, "Seed: " + RunLabels.seedType(RunState.seedType), screen.height / 2, QueueStatus.COLOR_ACCENT);
+            drawCentered(screen, matrices, "Seed: " + RunLabels.seedType(RunState.seedType), screen.height / 2, Colors.ACCENT);
         }
 
         // opponentName outlives a ranked match, so check the mode
@@ -117,11 +118,11 @@ public class RaceWaitScreen extends Screen implements MatchChatDock {
             int players = RoomState.racers().size();
             String line = (room != null ? room.settings.name : "Custom room") + " · " + players + (players == 1 ? " player" : " players");
             if (room != null) line += " · " + room.settings.goalLabel();
-            drawCentered(screen, matrices, line, screen.height / 2 + 16, 10066329);
+            drawCentered(screen, matrices, line, screen.height / 2 + 16, Colors.MUTED);
         }
         if (RunState.isRanked() && RunState.opponentName != null) {
             drawCentered(screen, matrices, "vs " + RunState.opponentName + " (" + RunState.opponentElo + " elo)",
-                    screen.height / 2 + 16, 10066329);
+                    screen.height / 2 + 16, Colors.MUTED);
         }
     }
 

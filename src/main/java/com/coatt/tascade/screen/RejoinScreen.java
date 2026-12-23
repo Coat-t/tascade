@@ -1,5 +1,6 @@
 package com.coatt.tascade.screen;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.hud.RunLabels;
 import com.coatt.tascade.network.RunResume;
 import com.coatt.tascade.network.TascadeClient;
@@ -56,10 +57,10 @@ public class RejoinScreen extends TascadeScreen {
             + RunLabels.time(System.currentTimeMillis() - offer.raceStartedAtMs).replaceAll("\\.\\d+$", "") + ".";
     String[] lines = {still, clock, "You'll pick up from where the world was last saved."};
     int y = this.height / 2 - 10 - (lines.length + 1) * LINE_HEIGHT;
-    drawCenteredText(matrices, this.textRenderer, this.title, this.width / 2, y, QueueStatus.COLOR_TEXT);
+    drawCenteredText(matrices, this.textRenderer, this.title, this.width / 2, y, Colors.TEXT);
     for (String line : lines) {
       y += LINE_HEIGHT;
-      drawCenteredString(matrices, this.textRenderer, line, this.width / 2, y, QueueStatus.COLOR_MUTED);
+      drawCenteredString(matrices, this.textRenderer, line, this.width / 2, y, Colors.MUTED);
     }
     super.render(matrices, mouseX, mouseY, delta);
   }

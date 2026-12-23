@@ -1,5 +1,6 @@
 package com.coatt.tascade.screen;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.TascadeConfig;
 import com.coatt.tascade.chat.MatchChatDock;
 import com.coatt.tascade.chat.MatchChatOverlay;
@@ -77,7 +78,7 @@ public class MainScreen extends TascadeScreen implements MatchChatDock {
     renderTopBar(matrices);
     String notice = updateNotice();
     if (notice != null) {
-      int color = overNotice(notice, mouseX, mouseY) ? QueueStatus.COLOR_TEXT : QueueStatus.COLOR_ACCENT;
+      int color = overNotice(notice, mouseX, mouseY) ? Colors.TEXT : Colors.ACCENT;
       this.drawStringWithShadow(matrices, this.textRenderer, notice, noticeX(), NOTICE_Y, color);
     }
     renderVersion(matrices);
@@ -90,7 +91,7 @@ public class MainScreen extends TascadeScreen implements MatchChatDock {
     matrices.push();
     matrices.translate(HudScale.snapToScreenPixel(this.client, VERSION_MARGIN), HudScale.snapToScreenPixel(this.client, y), 0);
     matrices.scale(scale, scale, 1f);
-    this.textRenderer.drawWithShadow(matrices, "Tascade v" + UpdateCheck.currentVersion(), 0, 0, QueueStatus.COLOR_MUTED);
+    this.textRenderer.drawWithShadow(matrices, "Tascade v" + UpdateCheck.currentVersion(), 0, 0, Colors.MUTED);
     matrices.pop();
   }
 

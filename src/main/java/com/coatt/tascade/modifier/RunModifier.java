@@ -1,6 +1,6 @@
 package com.coatt.tascade.modifier;
 
-import com.coatt.tascade.screen.QueueStatus;
+import com.coatt.tascade.Colors;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
@@ -12,9 +12,9 @@ import java.util.Locale;
 // the multiplier here is display-only, the server decides the real one
 public final class RunModifier {
     public enum Type {
-        INCREASE("Difficulty Increase", 0xE05A5A),
-        DECREASE("Difficulty Decrease", 0x5AC468),
-        ALTERNATIVE("Alternative", QueueStatus.COLOR_ACCENT);
+        INCREASE("Difficulty Increase", Colors.BAD),
+        DECREASE("Difficulty Decrease", Colors.GOOD),
+        ALTERNATIVE("Alternative", Colors.MUTED);
 
         public final String heading;
         public final int color;

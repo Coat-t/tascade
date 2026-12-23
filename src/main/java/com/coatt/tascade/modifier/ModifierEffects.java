@@ -1,5 +1,6 @@
 package com.coatt.tascade.modifier;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.Main;
 import com.coatt.tascade.integration.RunGoals;
 import com.coatt.tascade.mixin.access.DebugRendererAccessor;
@@ -23,9 +24,7 @@ import net.minecraft.inventory.Inventory;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.text.LiteralText;
 import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
@@ -375,8 +374,7 @@ public final class ModifierEffects {
     SplitSpawn spot = plan.spot;
     respawned.setSpawnPoint(spot.dimension, spot.pos, true, false);
     ((SplitSpawn.Holder) respawned).tascade$setSplitSpawn(spot);
-    Text message = new LiteralText("Easy Mode: there's nowhere safe to stand at your latest split's spot, so you're back at world spawn.")
-        .formatted(Formatting.GRAY);
+    Text message = Colors.text("Easy Mode: there's nowhere safe to stand at your latest split's spot, so you're back at world spawn.", Colors.MUTED);
     respawned.sendSystemMessage(message, Util.NIL_UUID);
   }
 

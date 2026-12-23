@@ -1,5 +1,6 @@
 package com.coatt.tascade.replay.gui;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.replay.play.ReplayPlayer;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
@@ -14,9 +15,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class ReplayControlScreen extends Screen {
-    private static final int TEXT = 0xFFFFFF;
-    private static final int MUTED = 0xA0A0A0;
-    private static final int ERROR = 0xFF5555;
     private static final int SPLIT_ROW = 10;
 
     private final ReplayPlayer player;
@@ -126,21 +124,21 @@ public final class ReplayControlScreen extends Screen {
     @Override
     public void render(MatrixStack matrices, int mouseX, int mouseY, float delta) {
         updateLabels();
-        fill(matrices, 0, this.height - 72, this.width, this.height, 0xF0101010);
+        fill(matrices, 0, this.height - 72, this.width, this.height, 0xF00C0F0F);
         if (player.overlayShown) ReplayHud.renderInfo(matrices, player);
         renderSplits(matrices, mouseX, mouseY);
 
         Timeline.draw(matrices, player, timelineX, timelineY, timelineWidth, 8);
         String now = player.formatRunTime(player.time());
-        this.textRenderer.drawWithShadow(matrices, now, timelineX - 4 - this.textRenderer.getWidth(now), timelineY, TEXT);
-        this.textRenderer.drawWithShadow(matrices, player.formatRunTime(player.duration), timelineX + timelineWidth + 4, timelineY, MUTED);
+        this.textRenderer.drawWithShadow(matrices, now, timelineX - 4 - this.textRenderer.getWidth(now), timelineY, Colors.TEXT);
+        this.textRenderer.drawWithShadow(matrices, player.formatRunTime(player.duration), timelineX + timelineWidth + 4, timelineY, Colors.MUTED);
 
         String speed = player.speedLabel();
-        this.textRenderer.drawWithShadow(matrices, speed, speedLabelX + 14 - this.textRenderer.getWidth(speed) / 2f, this.height - 36, TEXT);
+        this.textRenderer.drawWithShadow(matrices, speed, speedLabelX + 14 - this.textRenderer.getWidth(speed) / 2f, this.height - 36, Colors.TEXT);
 
-        this.textRenderer.drawWithShadow(matrices, "Go to", 8, this.height - 60, MUTED);
+        this.textRenderer.drawWithShadow(matrices, "Go to", 8, this.height - 60, Colors.MUTED);
         goTo.render(matrices, mouseX, mouseY, delta);
-        if (goToError != null) this.textRenderer.drawWithShadow(matrices, goToError, 8, this.height - 82, ERROR);
+        if (goToError != null) this.textRenderer.drawWithShadow(matrices, goToError, 8, this.height - 82, Colors.BAD);
         renderKeys(matrices);
 
         super.render(matrices, mouseX, mouseY, delta);
@@ -167,7 +165,7 @@ public final class ReplayControlScreen extends Screen {
         int bottom = this.height - 92;
         for (String key : keys) {
             if (y + 10 > bottom) break;
-            this.textRenderer.drawWithShadow(matrices, this.textRenderer.trimToWidth(key, splitsX - 20), 8, y, MUTED);
+            this.textRenderer.drawWithShadow(matrices, this.textRenderer.trimToWidth(key, splitsX - 20), 8, y, Colors.MUTED);
             y += 10;
         }
     }
@@ -176,16 +174,16 @@ public final class ReplayControlScreen extends Screen {
         if (splits.isEmpty()) return;
         int bottom = this.height - 76;
         int shown = Math.min(splits.size(), Math.max(0, (bottom - splitsY - 4) / SPLIT_ROW));
-        fill(matrices, splitsX - 4, splitsY - 4, this.width - 4, splitsY + shown * SPLIT_ROW + 2, 0x90000000);
+        fill(matrices, splitsX - 4, splitsY - 4, this.width - 4, splitsY + shown * SPLIT_ROW + 2, Colors.HUD_PANEL);
         for (int i = 0; i < shown; i++) {
             ReplayPlayer.Marker marker = splits.get(i);
             int y = splitsY + i * SPLIT_ROW;
             boolean hovered = mouseX >= splitsX - 4 && mouseX < this.width - 4 && mouseY >= y - 1 && mouseY < y + SPLIT_ROW - 1;
-            if (hovered) fill(matrices, splitsX - 4, y - 1, this.width - 4, y + SPLIT_ROW - 1, 0x30FFFFFF);
+            if (hovered) fill(matrices, splitsX - 4, y - 1, this.width - 4, y + SPLIT_ROW - 1, Colors.HOVER);
             String time = player.formatRunTime(marker.time);
             String label = this.textRenderer.trimToWidth(marker.label, this.width - 12 - splitsX - this.textRenderer.getWidth(time) - 6);
             this.textRenderer.drawWithShadow(matrices, label, splitsX, y, marker.color);
-            this.textRenderer.drawWithShadow(matrices, time, this.width - 8 - this.textRenderer.getWidth(time), y, MUTED);
+            this.textRenderer.drawWithShadow(matrices, time, this.width - 8 - this.textRenderer.getWidth(time), y, Colors.MUTED);
         }
     }
 

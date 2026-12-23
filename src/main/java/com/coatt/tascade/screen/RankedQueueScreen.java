@@ -1,5 +1,6 @@
 package com.coatt.tascade.screen;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.TascadeConfig;
 import com.coatt.tascade.chat.MatchChatDock;
 import com.coatt.tascade.chat.MatchChatOverlay;
@@ -14,11 +15,19 @@ import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.util.Rect2i;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.text.LiteralText;
+import net.minecraft.text.MutableText;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Environment(EnvType.CLIENT)
 public class RankedQueueScreen extends TascadeScreen implements MatchChatDock {
     private final Screen parent;
     private final int bottomPadding = 10;
+    private static final int PANEL_TOP = 28;
+    private static final int PADDING = 8;
+    private static final int LINE = 12;
+
     private int statusBottom = 0;
 
     public RankedQueueScreen(Screen parent) {
@@ -61,48 +70,60 @@ public class RankedQueueScreen extends TascadeScreen implements MatchChatDock {
     @Override
     public void render(MatrixStack matrices, int mouseX, int mouseY, float delta) {
         this.renderBackground(matrices);
-        this.drawTextWithShadow(matrices, this.textRenderer, this.title, 14, 14, QueueStatus.COLOR_ACCENT);
+        this.drawTextWithShadow(matrices, this.textRenderer, this.title, 14, 12, Colors.ACCENT);
 
-        int y = 40;
-        if (!RunState.isQueued()) {
-            y = line(matrices, "Not in queue", y, QueueStatus.COLOR_TEXT);
-            if (RunState.lastError != null) y = line(matrices, RunState.lastError, y + 8, QueueStatus.COLOR_ERROR);
-            statusBottom = y;
-            super.render(matrices, mouseX, mouseY, delta);
-            return;
-        }
-        y = line(matrices, QueueStatus.status(), y, QueueStatus.COLOR_TEXT);
-        String progress = QueueStatus.matchFound()
-                ? "Starting in " + RunState.countdownSeconds + "s"
-                : QueueStatus.players();
-        if (progress != null) y = line(matrices, progress, y, QueueStatus.COLOR_MUTED);
-        y = line(matrices, QueueStatus.elapsed(), y, QueueStatus.COLOR_MUTED);
-        y = line(matrices, QueueStatus.connection(), y, QueueStatus.connectionColor());
-        if (TascadeConfig.cheats()) y = line(matrices, "Cheats on: this match won't be rated", y, QueueStatus.COLOR_MUTED);
-        int modifiers = RunModifiers.selectedIds().size();
-        if (modifiers > 0) {
-            y = line(matrices, modifiers + (modifiers == 1 ? " run modifier: " : " run modifiers: ")
-                    + RunModifier.format(RunModifiers.multiplier()) + " pp, pace "
-                    + RunModifier.format(RunModifiers.pace()), y, QueueStatus.COLOR_MUTED);
-        }
+        // what changes while you wait goes big on top
+        String big = !RunState.isQueued() ? null
+                : QueueStatus.matchFound() ? "Starting in " + RunState.countdownSeconds + "s" : QueueStatus.elapsedTime();
+        List<MutableText> lines = status();
+        int width = big != null ? 2 * this.textRenderer.getWidth(big) : 0;
+        for (MutableText line : lines) width = Math.max(width, this.textRenderer.getWidth(line));
+        statusBottom = PANEL_TOP + 2 * PADDING + (big != null ? 22 : 0) + lines.size() * LINE - 3;
+        panel(matrices, 14, PANEL_TOP, 14 + width + 2 * PADDING, statusBottom, 1f);
 
-        if (RunState.lastError != null) {
-            y = line(matrices, RunState.lastError, y + 8, QueueStatus.COLOR_ERROR);
+        int x = 14 + PADDING;
+        int y = PANEL_TOP + PADDING;
+        if (big != null) {
+            matrices.push();
+            matrices.translate(x, y, 0);
+            matrices.scale(2f, 2f, 1f);
+            this.textRenderer.drawWithShadow(matrices, big, 0, 0, QueueStatus.matchFound() ? Colors.ACCENT : Colors.TEXT);
+            matrices.pop();
+            y += 22;
         }
-        statusBottom = y;
-
+        for (MutableText line : lines) {
+            this.textRenderer.drawWithShadow(matrices, line, x, y, Colors.TEXT);
+            y += LINE;
+        }
         super.render(matrices, mouseX, mouseY, delta);
+    }
+
+    private static List<MutableText> status() {
+        List<MutableText> lines = new ArrayList<>();
+        if (!RunState.isQueued()) {
+            lines.add(Colors.text("Not in queue", Colors.TEXT));
+        } else {
+            lines.add(Colors.text(QueueStatus.status(), Colors.TEXT));
+            String players = QueueStatus.matchFound() ? null : QueueStatus.players();
+            if (players != null) lines.add(Colors.text(players, Colors.MUTED));
+            lines.add(Colors.text(QueueStatus.connection(), QueueStatus.connectionColor()));
+            if (TascadeConfig.cheats()) lines.add(Colors.text("Cheats on: this match won't be rated", Colors.MUTED));
+            int modifiers = RunModifiers.selectedIds().size();
+            if (modifiers > 0) {
+                lines.add(Colors.text(modifiers + (modifiers == 1 ? " run modifier: " : " run modifiers: ")
+                        + RunModifier.format(RunModifiers.multiplier()) + " pp, pace "
+                        + RunModifier.format(RunModifiers.pace()), Colors.MUTED));
+            }
+        }
+        if (RunState.lastError != null) lines.add(Colors.text(RunState.lastError, Colors.BAD));
+        return lines;
     }
 
     @Override
     public Rect2i matchChatArea() {
         int bottom = this.height - 20 - bottomPadding - 6;
         int width = Math.min(MatchChatOverlay.dockedWidth(this.client), this.width - 28);
-        return new Rect2i(14, statusBottom, width, bottom - statusBottom);
-    }
-
-    private int line(MatrixStack matrices, String text, int y, int color) {
-        this.drawTextWithShadow(matrices, this.textRenderer, new LiteralText(text), 14, y, color);
-        return y + 14;
+        int top = statusBottom + 6;
+        return new Rect2i(14, top, width, bottom - top);
     }
 }

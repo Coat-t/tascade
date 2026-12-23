@@ -1,5 +1,6 @@
 package com.coatt.tascade.mixin;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.network.RoomState;
 import com.coatt.tascade.network.RunState;
 import com.coatt.tascade.network.TascadeClient;
@@ -41,7 +42,7 @@ public abstract class LevelLoadingScreenMixin extends Screen {
       if (line.length() == 0) return;
       int y = this.height / 2 + 30 + progressProvider.getSize() + 10;
       for (net.minecraft.text.StringRenderable wrapped : this.textRenderer.wrapLines(new net.minecraft.text.LiteralText(line.toString()), this.width - 28)) {
-        this.textRenderer.drawWithShadow(matrices, wrapped, (this.width - this.textRenderer.getWidth(wrapped)) / 2f, y, 10066329);
+        this.textRenderer.drawWithShadow(matrices, wrapped, (this.width - this.textRenderer.getWidth(wrapped)) / 2f, y, Colors.MUTED);
         y += 10;
       }
       return;
@@ -53,6 +54,6 @@ public abstract class LevelLoadingScreenMixin extends Screen {
     // vanilla centres the chunk map 30px below the middle at 2px per chunk
     int y = this.height / 2 + 30 + progressProvider.getSize() + 10;
     this.drawCenteredString(matrices, this.textRenderer, opponent + "'s world: " + progress + "%",
-            this.width / 2, y, 10066329);
+            this.width / 2, y, Colors.MUTED);
   }
 }

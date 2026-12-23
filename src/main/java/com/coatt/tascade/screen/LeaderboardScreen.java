@@ -1,5 +1,6 @@
 package com.coatt.tascade.screen;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.hud.RunLabels;
 import com.coatt.tascade.network.TascadeClient;
 import net.fabricmc.api.EnvType;
@@ -35,7 +36,7 @@ public class LeaderboardScreen extends BackendScreen {
     @Override
     protected void init() {
         super.init();
-        this.addButton(new ButtonWidget(LEFT + BACK_WIDTH + BUTTON_GAP, buttonRowY(), SORT_WIDTH, 20,
+        this.addButton(new ButtonWidget(EDGE + BACK_WIDTH + BUTTON_GAP, buttonRowY(), SORT_WIDTH, 20,
                 new LiteralText(sortLabel()), buttonWidget -> {
                     byElo = !byElo;
                     buttonWidget.setMessage(new LiteralText(sortLabel()));
@@ -67,13 +68,13 @@ public class LeaderboardScreen extends BackendScreen {
         entries = data.optJSONArray("entries");
         if (entries == null || entries.length() == 0) {
             table = null;
-            this.drawStringWithShadow(matrices, this.textRenderer, "No players yet.", LEFT, TOP, QueueStatus.COLOR_MUTED);
+            this.drawStringWithShadow(matrices, this.textRenderer, "No players yet.", LEFT, TOP, Colors.MUTED);
             return;
         }
 
         String me = TascadeClient.getInstance().getPlayerUuid();
         table = new TextTable();
-        table.column("#").alignRight();
+        table.column("#").alignRight().tight();
         table.column("Player").indent(FACE_SIZE + 4);
         TextTable.Column pp = table.column("pp").alignRight();
         TextTable.Column elo = table.column("Elo").alignRight();
@@ -83,14 +84,15 @@ public class LeaderboardScreen extends BackendScreen {
             JSONObject entry = entries.optJSONObject(i);
             if (entry == null) entry = new JSONObject();
             boolean mine = me != null && me.equals(entry.optString("uuid"));
+            if (mine) table.mark(i);
             table.row(
-                    cell(String.valueOf(entry.optInt("rank")), QueueStatus.COLOR_MUTED),
-                    cell(entry.optString("username", "Unknown"), mine ? QueueStatus.COLOR_ACCENT : QueueStatus.COLOR_TEXT),
-                    cell(RunLabels.pp(entry.optDouble("pp", 0)), byElo ? QueueStatus.COLOR_MUTED : QueueStatus.COLOR_TEXT),
-                    cell(String.valueOf(entry.optInt("elo")), byElo ? QueueStatus.COLOR_TEXT : QueueStatus.COLOR_MUTED));
+                    cell(String.valueOf(entry.optInt("rank")), Colors.MUTED),
+                    cell(entry.optString("username", "Unknown"), mine ? Colors.ACCENT : Colors.TEXT),
+                    cell(RunLabels.pp(entry.optDouble("pp", 0)), byElo ? Colors.MUTED : Colors.TEXT),
+                    cell(String.valueOf(entry.optInt("elo")), byElo ? Colors.TEXT : Colors.MUTED));
         }
 
-        table.render(matrices, this.textRenderer, LEFT, TOP, this.width - 2 * LEFT, contentBottom(), mouseX, mouseY, true,
+        table.stretch().render(matrices, this.textRenderer, LEFT, TOP, this.width - 2 * LEFT, contentBottom(), mouseX, mouseY, true,
                 scroll);
         for (int i = table.firstShownRow(); i < table.firstShownRow() + table.shownRows(); i++) {
             JSONObject entry = entries.optJSONObject(i);

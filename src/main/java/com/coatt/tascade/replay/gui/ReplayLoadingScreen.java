@@ -1,6 +1,6 @@
 package com.coatt.tascade.replay.gui;
 
-import com.coatt.tascade.screen.QueueStatus;
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.screen.TascadeScreen;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
@@ -43,10 +43,10 @@ public final class ReplayLoadingScreen extends TascadeScreen {
     public void render(MatrixStack matrices, int mouseX, int mouseY, float delta) {
         this.renderBackground(matrices);
         if (error != null) {
-            drawCentered(matrices, "Couldn't open this replay", this.height / 2 - 16, QueueStatus.COLOR_TEXT);
-            drawCentered(matrices, error, this.height / 2 - 4, QueueStatus.COLOR_ERROR);
+            drawCentered(matrices, "Couldn't open this replay", this.height / 2 - 16, Colors.TEXT);
+            drawCentered(matrices, error, this.height / 2 - 4, Colors.BAD);
         } else {
-            drawCentered(matrices, "Loading replay... " + Math.round(progress * 100) + "%", this.height / 2 - 10, QueueStatus.COLOR_TEXT);
+            drawCentered(matrices, "Loading replay... " + Math.round(progress * 100) + "%", this.height / 2 - 10, Colors.TEXT);
             int barWidth = 160;
             int x = this.width / 2 - barWidth / 2;
             int y = this.height / 2 + 4;

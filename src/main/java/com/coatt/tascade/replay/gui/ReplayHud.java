@@ -1,5 +1,6 @@
 package com.coatt.tascade.replay.gui;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.hud.RunLabels;
 import com.coatt.tascade.replay.play.ReplayPlayer;
 import net.minecraft.client.MinecraftClient;
@@ -15,8 +16,6 @@ import java.util.List;
 import java.util.Locale;
 
 public final class ReplayHud {
-    private static final int TEXT = 0xFFFFFF;
-    private static final int MUTED = 0xA0A0A0;
 
     private ReplayHud() {}
 
@@ -31,8 +30,8 @@ public final class ReplayHud {
         if (action != null) {
             int w = text.getWidth(action);
             int y = height / 2 + 24;
-            DrawableHelper.fill(matrices, width / 2 - w / 2 - 4, y - 3, width / 2 + w / 2 + 4, y + 11, 0x90000000);
-            text.drawWithShadow(matrices, action, width / 2f - w / 2f, y, TEXT);
+            DrawableHelper.fill(matrices, width / 2 - w / 2 - 4, y - 3, width / 2 + w / 2 + 4, y + 11, Colors.HUD_PANEL);
+            text.drawWithShadow(matrices, action, width / 2f - w / 2f, y, Colors.TEXT);
         }
         if (!player.overlayShown) return;
         if (!client.options.debugEnabled) renderInfo(matrices, player);
@@ -45,8 +44,8 @@ public final class ReplayHud {
         String second = view + (resolution != null ? "  ·  " + resolution : "") + "  ·  Esc: controls";
         int widest = Math.max(text.getWidth(first), text.getWidth(second));
         int y = width - 4 - widest < width / 2 + 96 ? height - 72 : height - 22;
-        drawRight(matrices, text, first, width - 4, y, TEXT);
-        drawRight(matrices, text, second, width - 4, y + 10, MUTED);
+        drawRight(matrices, text, first, width - 4, y, Colors.TEXT);
+        drawRight(matrices, text, second, width - 4, y + 10, Colors.MUTED);
 
         if (player.msSinceAction() < 2500) {
             Timeline.draw(matrices, player, 4, y - 8, width - 8, 3);
@@ -73,9 +72,9 @@ public final class ReplayHud {
         }
         int width = 0;
         for (String line : lines) width = Math.max(width, text.getWidth(line));
-        DrawableHelper.fill(matrices, 4, 4, 12 + width, 8 + lines.size() * 10 + 2, 0x90000000);
+        DrawableHelper.fill(matrices, 4, 4, 12 + width, 8 + lines.size() * 10 + 2, Colors.HUD_PANEL);
         for (int i = 0; i < lines.size(); i++) {
-            text.drawWithShadow(matrices, lines.get(i), 8, 8 + i * 10, i == 0 ? TEXT : MUTED);
+            text.drawWithShadow(matrices, lines.get(i), 8, 8 + i * 10, i == 0 ? Colors.TEXT : Colors.MUTED);
         }
     }
 

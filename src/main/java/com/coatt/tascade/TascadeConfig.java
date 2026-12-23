@@ -2,6 +2,7 @@ package com.coatt.tascade;
 
 import com.coatt.tascade.hud.RaceHudMode;
 import com.coatt.tascade.network.TascadeClient;
+import com.coatt.tascade.screen.SettingsScreen;
 import me.contaria.speedrunapi.config.SpeedrunConfigContainer;
 import me.contaria.speedrunapi.config.api.SpeedrunConfig;
 import me.contaria.speedrunapi.config.api.annotations.Config;
@@ -15,26 +16,38 @@ public final class TascadeConfig implements SpeedrunConfig {
     @Config.Ignored
     private SpeedrunConfigContainer<?> container;
 
+    // the settings screen has a tab per category, in the order they first appear here
+
+    @Config.Category("matches")
     public boolean rankedBot = true;
 
-    public boolean matchSounds = true;
-
-    public boolean cheats = false;
-
-    public boolean discordPresence = true;
-
-    public RaceHudMode raceHud = RaceHudMode.ON;
-
+    @Config.Category("matches")
     public boolean opponentChat = true;
 
+    @Config.Category("matches")
     public boolean opponentAdvancements = true;
 
-    public boolean hideRoomCode = false;
+    @Config.Category("matches")
+    public boolean matchSounds = true;
 
+    @Config.Category("runs")
+    public boolean cheats = false;
+
+    @Config.Category("runs")
     public boolean rememberModifiers = false;
 
+    @Config.Category("runs")
     @Config.Numbers.Whole.Bounds(min = 0, max = 10)
     public int pauseMenuCooldown = 1;
+
+    @Config.Category("display")
+    public RaceHudMode raceHud = RaceHudMode.ON;
+
+    @Config.Category("display")
+    public boolean hideRoomCode = false;
+
+    @Config.Category("display")
+    public boolean discordPresence = true;
 
     @Config.Hide
     public String savedModifiers = "";
@@ -93,6 +106,12 @@ public final class TascadeConfig implements SpeedrunConfig {
     @Override
     public void finishSaving() {
         TascadeClient.getInstance().onSettingsChanged();
+    }
+
+    // also what Speedrun API's own list of mod configs opens
+    @Override
+    public Screen createConfigScreen(Screen parent) {
+        return new SettingsScreen(container, parent);
     }
 
     public static boolean loaded() {

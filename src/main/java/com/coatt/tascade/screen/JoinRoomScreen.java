@@ -1,5 +1,6 @@
 package com.coatt.tascade.screen;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.network.RoomState;
 import com.coatt.tascade.network.RunState;
 import com.coatt.tascade.network.TascadeClient;
@@ -107,17 +108,17 @@ public class JoinRoomScreen extends TascadeScreen {
     public void render(MatrixStack matrices, int mouseX, int mouseY, float delta) {
         this.renderBackground(matrices);
         renderTopBar(matrices);
-        drawCenteredText(matrices, this.textRenderer, this.title, this.width / 2, fieldY - 30, QueueStatus.COLOR_ACCENT);
+        drawCenteredText(matrices, this.textRenderer, this.title, this.width / 2, fieldY - 30, Colors.ACCENT);
         drawCenteredString(matrices, this.textRenderer, "Enter the " + CODE_LENGTH + "-character room code",
-                this.width / 2, fieldY - 16, QueueStatus.COLOR_MUTED);
+                this.width / 2, fieldY - 16, Colors.MUTED);
         codeField.render(matrices, mouseX, mouseY, delta);
 
         String error = RoomState.lastError;
         if (error != null && RoomState.lastErrorAtMs >= shownSinceMs) {
-            drawCenteredString(matrices, this.textRenderer, error, this.width / 2, fieldY + 20 + 10, QueueStatus.COLOR_ERROR);
+            drawCenteredString(matrices, this.textRenderer, error, this.width / 2, fieldY + 20 + 10, Colors.BAD);
         } else if (TascadeClient.roomRequestPending()) {
             drawCenteredString(matrices, this.textRenderer, "Joining...", this.width / 2, fieldY + 20 + 10,
-                    QueueStatus.COLOR_MUTED);
+                    Colors.MUTED);
         }
         super.render(matrices, mouseX, mouseY, delta);
     }

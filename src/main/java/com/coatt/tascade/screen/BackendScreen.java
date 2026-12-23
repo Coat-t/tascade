@@ -1,5 +1,6 @@
 package com.coatt.tascade.screen;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.network.TascadeClient;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -14,8 +15,13 @@ import java.util.function.Consumer;
 
 @Environment(EnvType.CLIENT)
 public abstract class BackendScreen extends TascadeScreen {
-    protected static final int LEFT = 14;
-    protected static final int TOP = 36;
+    // the panel and the buttons
+    protected static final int EDGE = 14;
+    private static final int PANEL_TOP = 28;
+    private static final int PADDING = 6;
+    // what's inside the panel
+    protected static final int LEFT = EDGE + PADDING;
+    protected static final int TOP = PANEL_TOP + PADDING + 1;
     protected static final int BUTTON_GAP = 6;
     protected static final int BACK_WIDTH = 80;
     private static final int BOTTOM_PADDING = 10;
@@ -48,7 +54,7 @@ public abstract class BackendScreen extends TascadeScreen {
 
     @Override
     protected void init() {
-        this.addButton(new ButtonWidget(LEFT, buttonRowY(), BACK_WIDTH, 20, new LiteralText("Back"),
+        this.addButton(new ButtonWidget(EDGE, buttonRowY(), BACK_WIDTH, 20, new LiteralText("Back"),
                 buttonWidget -> onClose()));
         retryButton = this.addButton(new ButtonWidget(LEFT, TOP + 14, BACK_WIDTH, 20, new LiteralText("Retry"),
                 buttonWidget -> {
@@ -85,8 +91,12 @@ public abstract class BackendScreen extends TascadeScreen {
         return this.height - 20 - BOTTOM_PADDING;
     }
 
+    private int panelBottom() {
+        return buttonRowY() - BUTTON_GAP;
+    }
+
     protected final int contentBottom() {
-        return buttonRowY() - 8;
+        return panelBottom() - PADDING + 2;
     }
 
     @Override
@@ -119,7 +129,8 @@ public abstract class BackendScreen extends TascadeScreen {
     @Override
     public void render(MatrixStack matrices, int mouseX, int mouseY, float delta) {
         this.renderBackground(matrices);
-        this.drawTextWithShadow(matrices, this.textRenderer, heading(), LEFT, 14, QueueStatus.COLOR_ACCENT);
+        this.drawTextWithShadow(matrices, this.textRenderer, heading(), EDGE, 12, Colors.ACCENT);
+        panel(matrices, EDGE, PANEL_TOP, this.width - EDGE, panelBottom(), 1f);
 
         String failure = reply.failure();
         retryButton.visible = failure != null;
@@ -127,9 +138,9 @@ public abstract class BackendScreen extends TascadeScreen {
         if (data != null) {
             renderData(matrices, data, mouseX, mouseY);
         } else if (failure != null) {
-            this.drawStringWithShadow(matrices, this.textRenderer, failure, LEFT, TOP, QueueStatus.COLOR_ERROR);
+            this.drawStringWithShadow(matrices, this.textRenderer, failure, LEFT, TOP, Colors.BAD);
         } else {
-            this.drawStringWithShadow(matrices, this.textRenderer, "Loading...", LEFT, TOP, QueueStatus.COLOR_MUTED);
+            this.drawStringWithShadow(matrices, this.textRenderer, "Loading...", LEFT, TOP, Colors.MUTED);
         }
 
         super.render(matrices, mouseX, mouseY, delta);
