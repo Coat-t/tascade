@@ -21,7 +21,7 @@ public final class ReplayHud {
 
     public static void render(MatrixStack matrices, ReplayPlayer player) {
         MinecraftClient client = MinecraftClient.getInstance();
-        if (client.options.hudHidden) return;
+        if (client.options.hudHidden || !player.overlayShown) return;
         TextRenderer text = client.textRenderer;
         int width = client.getWindow().getScaledWidth();
         int height = client.getWindow().getScaledHeight();
@@ -33,7 +33,6 @@ public final class ReplayHud {
             DrawableHelper.fill(matrices, width / 2 - w / 2 - 4, y - 3, width / 2 + w / 2 + 4, y + 11, Colors.HUD_PANEL);
             text.drawWithShadow(matrices, action, width / 2f - w / 2f, y, Colors.TEXT);
         }
-        if (!player.overlayShown) return;
         if (!client.options.debugEnabled) renderInfo(matrices, player);
 
         String state = player.isPlaying() ? "Playing " + player.speedLabel() : "Paused";

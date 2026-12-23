@@ -25,7 +25,7 @@ public final class ReplayControlScreen extends Screen {
 
     private static final String[] KEYS = {"P / K  play or pause", "Left / Right  5 s back / on (Shift: 30 s, Ctrl: 1 tick)",
             "J / L  10 s back / on", ", / .  one tick", "Up / Down  speed", "V  runner's view / free camera",
-            "O  runner's settings", "H  hide overlay", "G  go to a time"};
+            "O  runner's settings", "H  hide or show everything", "G  go to a time"};
 
     // static so the menus stay open when the controls are closed and reopened
     private static boolean splitsOpen;
@@ -61,6 +61,8 @@ public final class ReplayControlScreen extends Screen {
         super(new LiteralText("Replay"));
         this.player = player;
         this.goToOpen = focusGoTo;
+        // an invisible menu would look like Esc did nothing
+        player.overlayShown = true;
         this.skipChar = focusGoTo;
     }
 
@@ -104,7 +106,7 @@ public final class ReplayControlScreen extends Screen {
             splitsScroll.toTop();
             listSplits();
         }));
-        keysButton = this.addButton(new ReplayButton(4, 4, 74, Icon.CHEVRON_DOWN, "Keybinds", b -> keysOpen = !keysOpen));
+        keysButton = this.addButton(new ReplayButton(4, ReplayHud.infoBottom(player) + 2, 74, Icon.CHEVRON_DOWN, "Keybinds", b -> keysOpen = !keysOpen));
 
         goTo = new TextFieldWidget(this.textRenderer, goToX, y + 3, goToWidth, 14, new LiteralText("Go to"));
         goTo.setMaxLength(16);
@@ -151,7 +153,6 @@ public final class ReplayControlScreen extends Screen {
         allButton.dimmed = !allListed;
         allButton.setMessage(new LiteralText(allListed ? "Show only splits" : "Show all events"));
         keysButton.icon = keysOpen ? Icon.CHEVRON_UP : Icon.CHEVRON_DOWN;
-        keysButton.y = player.overlayShown ? ReplayHud.infoBottom(player) + 2 : 4;
     }
 
     @Override
@@ -168,9 +169,10 @@ public final class ReplayControlScreen extends Screen {
 
     @Override
     public void render(MatrixStack matrices, int mouseX, int mouseY, float delta) {
+        if (!player.overlayShown) return;
         updateLabels();
         fill(matrices, 0, this.height - 58, this.width, this.height, 0xF00C0F0F);
-        if (player.overlayShown) ReplayHud.renderInfo(matrices, player);
+        ReplayHud.renderInfo(matrices, player);
         renderSplits(matrices, mouseX, mouseY);
 
         Timeline.draw(matrices, player, timelineX, timelineY, timelineWidth, 8);
@@ -274,6 +276,7 @@ public final class ReplayControlScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (!player.overlayShown) return false;
         if (button == 0 && onTimeline(mouseX, mouseY)) {
             dragging = true;
             player.beginScrub();
@@ -315,6 +318,7 @@ public final class ReplayControlScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double amount) {
+        if (!player.overlayShown) return false;
         if (onTimeline(mouseX, mouseY)) {
             player.skip(amount > 0 ? 1000 : -1000);
             return true;
@@ -343,6 +347,7 @@ public final class ReplayControlScreen extends Screen {
             return true;
         }
         if (keyCode == GLFW.GLFW_KEY_G) {
+            player.overlayShown = true;
             openGoTo(true);
             skipChar = true;
             return true;
