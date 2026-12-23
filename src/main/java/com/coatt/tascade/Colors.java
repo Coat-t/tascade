@@ -30,7 +30,7 @@ public final class Colors {
 
     public static final int OVERWORLD = 0x5FA84A;
     public static final int NETHER = 0xF26464;
-    public static final int END = 0xDDD99C;
+    public static final int END = 0xEBECC8;
 
     private Colors() {}
 

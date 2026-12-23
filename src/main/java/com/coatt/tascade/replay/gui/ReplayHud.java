@@ -52,8 +52,7 @@ public final class ReplayHud {
         }
     }
 
-    public static void renderInfo(MatrixStack matrices, ReplayPlayer player) {
-        TextRenderer text = MinecraftClient.getInstance().textRenderer;
+    private static List<String> infoLines(ReplayPlayer player) {
         JSONObject meta = player.meta;
         List<String> lines = new ArrayList<>();
         String mode = "RANKED".equals(meta.optString("mode")) ? "Ranked mode" : "Solo mode";
@@ -70,9 +69,19 @@ public final class ReplayHud {
         if (meta.has("startedAt")) {
             lines.add(new SimpleDateFormat("MMM d, yyyy  HH:mm", Locale.ENGLISH).format(new Date(meta.optLong("startedAt"))));
         }
+        return lines;
+    }
+
+    static int infoBottom(ReplayPlayer player) {
+        return 10 + infoLines(player).size() * 10;
+    }
+
+    public static void renderInfo(MatrixStack matrices, ReplayPlayer player) {
+        TextRenderer text = MinecraftClient.getInstance().textRenderer;
+        List<String> lines = infoLines(player);
         int width = 0;
         for (String line : lines) width = Math.max(width, text.getWidth(line));
-        DrawableHelper.fill(matrices, 4, 4, 12 + width, 8 + lines.size() * 10 + 2, Colors.HUD_PANEL);
+        DrawableHelper.fill(matrices, 4, 4, 12 + width, infoBottom(player), Colors.HUD_PANEL);
         for (int i = 0; i < lines.size(); i++) {
             text.drawWithShadow(matrices, lines.get(i), 8, 8 + i * 10, i == 0 ? Colors.TEXT : Colors.MUTED);
         }
