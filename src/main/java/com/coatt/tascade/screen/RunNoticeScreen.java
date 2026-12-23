@@ -1,5 +1,6 @@
 package com.coatt.tascade.screen;
 
+import com.coatt.tascade.Colors;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.screen.Screen;
@@ -75,11 +76,11 @@ public class RunNoticeScreen extends TascadeScreen {
     List<StringRenderable> lines = this.textRenderer.wrapLines(new LiteralText(reason),
             Math.min(MAX_TEXT_WIDTH, this.width - 28));
     int y = this.height / 2 - (lines.size() + 1) * LINE_HEIGHT / 2;
-    drawCenteredText(matrices, this.textRenderer, this.title, this.width / 2, y, QueueStatus.COLOR_TEXT);
+    drawCenteredText(matrices, this.textRenderer, this.title, this.width / 2, y, Colors.TEXT);
     for (StringRenderable line : lines) {
       y += LINE_HEIGHT;
       this.textRenderer.drawWithShadow(matrices, line, this.width / 2f - this.textRenderer.getWidth(line) / 2f, y,
-              QueueStatus.COLOR_MUTED);
+              Colors.MUTED);
     }
     super.render(matrices, mouseX, mouseY, delta);
   }

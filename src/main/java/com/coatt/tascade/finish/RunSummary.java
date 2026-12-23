@@ -1,9 +1,9 @@
 package com.coatt.tascade.finish;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.hud.RunLabels;
 import net.minecraft.text.LiteralText;
 import net.minecraft.text.MutableText;
-import net.minecraft.util.Formatting;
 
 import java.util.Collections;
 import java.util.Map;
@@ -56,18 +56,18 @@ public final class RunSummary {
         if (room) {
             switch (outcome) {
                 case COMPLETED:
-                    if (place <= 0) return new LiteralText("Finished!").formatted(Formatting.GREEN);
-                    return new LiteralText(ordinal(place) + " place").formatted(place == 1 ? Formatting.GOLD : Formatting.GREEN);
-                case DEFEAT: return new LiteralText("Gave Up").formatted(Formatting.RED);
-                default: return new LiteralText("Race Over").formatted(Formatting.YELLOW);
+                    if (place <= 0) return Colors.text("Finished!", Colors.GOOD);
+                    return Colors.text(ordinal(place) + " place", place == 1 ? Colors.HIGHLIGHT : Colors.GOOD);
+                case DEFEAT: return Colors.text("Gave Up", Colors.BAD);
+                default: return Colors.text("Race Over", Colors.TEXT);
             }
         }
         switch (outcome) {
-            case VICTORY: return new LiteralText("Victory").formatted(Formatting.GREEN);
-            case DEFEAT: return new LiteralText("Defeat").formatted(Formatting.RED);
-            case DRAW: return new LiteralText("Match Drawn").formatted(Formatting.YELLOW);
-            case COMPLETED: return new LiteralText("Completed").formatted(Formatting.GREEN);
-            default: return new LiteralText("Match Ended").formatted(Formatting.YELLOW);
+            case VICTORY: return Colors.text("Victory", Colors.GOOD);
+            case DEFEAT: return Colors.text("Defeat", Colors.BAD);
+            case DRAW: return Colors.text("Match Drawn", Colors.TEXT);
+            case COMPLETED: return Colors.text("Completed", Colors.GOOD);
+            default: return Colors.text("Match Ended", Colors.TEXT);
         }
     }
 

@@ -1,5 +1,6 @@
 package com.coatt.tascade.screen;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.network.RoomState;
 import com.coatt.tascade.network.TascadeClient;
 import net.fabricmc.api.EnvType;
@@ -143,13 +144,13 @@ public class RoomPlayerScreen extends TascadeScreen {
         int rowWidth = FACE_SIZE + 6 + nameWidth;
         int x = this.width / 2 - rowWidth / 2;
         PlayerHeads.draw(matrices, uuid, x, top, FACE_SIZE);
-        this.textRenderer.drawWithShadow(matrices, username, x + FACE_SIZE + 6, top + 4, QueueStatus.COLOR_TEXT);
+        this.textRenderer.drawWithShadow(matrices, username, x + FACE_SIZE + 6, top + 4, Colors.TEXT);
 
         RoomState.Room room = RoomState.room();
         RoomState.Member member = room != null ? room.member(uuid) : null;
         String role = member == null ? "Not in the room" : member.owner ? "Host" : member.coHost ? "Co-host" : "Player";
-        int roleColor = member != null && member.owner ? RoomLobbyScreen.COLOR_HOST
-                : member != null && member.coHost ? QueueStatus.COLOR_ACCENT : QueueStatus.COLOR_MUTED;
+        int roleColor = member != null && member.owner ? Colors.HIGHLIGHT
+                : member != null && member.coHost ? Colors.ACCENT : Colors.MUTED;
         drawCenteredString(matrices, this.textRenderer, role, this.width / 2, top + FACE_SIZE + 4, roleColor);
         super.render(matrices, mouseX, mouseY, delta);
     }

@@ -57,6 +57,19 @@ public final class RunLabels {
                 : String.format("%02d:%02d.%03d", minutes, seconds, millis);
     }
 
+    // signed, to a tenth: "-13.7", "+1:02.4"
+    public static String gap(long ms) {
+        return (ms <= -50 ? "-" : ms >= 50 ? "+" : "") + tenths(Math.abs(ms));
+    }
+
+    public static String tenths(long ms) {
+        long tenths = (ms + 50) / 100;
+        long minutes = tenths / 600;
+        return minutes > 0
+                ? String.format("%d:%02d.%d", minutes, tenths / 10 % 60, tenths % 10)
+                : String.format("%d.%d", tenths / 10, tenths % 10);
+    }
+
     public static String ago(String timestamp) {
         ZonedDateTime then;
         try {

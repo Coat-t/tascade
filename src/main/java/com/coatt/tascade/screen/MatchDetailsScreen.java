@@ -1,5 +1,6 @@
 package com.coatt.tascade.screen;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.hud.RunLabels;
 import com.coatt.tascade.integration.RunRecorder;
 import com.coatt.tascade.modifier.RunModifier;
@@ -33,7 +34,6 @@ public class MatchDetailsScreen extends BackendScreen {
     private static final int FACE_SIZE = 8;
     private static final int PLAYER_COLUMN = 0;
     private static final int SECTION_GAP = 8;
-    private static final int COLOR_WON = 0x55FF55;
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("MMM d, yyyy 'at' HH:mm", Locale.ENGLISH);
 
     private final boolean ranked;
@@ -81,11 +81,11 @@ public class MatchDetailsScreen extends BackendScreen {
         }
 
         int y = TOP;
-        this.drawStringWithShadow(matrices, this.textRenderer, about(data), LEFT, y, QueueStatus.COLOR_MUTED);
+        this.drawStringWithShadow(matrices, this.textRenderer, about(data), LEFT, y, Colors.MUTED);
         y += TextTable.ROW_HEIGHT + SECTION_GAP;
         if (players.isEmpty()) {
             playerTable = null;
-            this.drawStringWithShadow(matrices, this.textRenderer, "No players.", LEFT, y, QueueStatus.COLOR_MUTED);
+            this.drawStringWithShadow(matrices, this.textRenderer, "No players.", LEFT, y, Colors.MUTED);
             return;
         }
 
@@ -103,7 +103,7 @@ public class MatchDetailsScreen extends BackendScreen {
         TextTable splits = splitTable();
         if (splits.isEmpty()) {
             if (y + TextTable.ROW_HEIGHT <= contentBottom()) {
-                this.drawStringWithShadow(matrices, this.textRenderer, "No splits.", LEFT, y, QueueStatus.COLOR_MUTED);
+                this.drawStringWithShadow(matrices, this.textRenderer, "No splits.", LEFT, y, Colors.MUTED);
             }
         } else {
             splits.render(matrices, this.textRenderer, LEFT, y, this.width - 2 * LEFT, contentBottom(),
@@ -151,29 +151,29 @@ public class MatchDetailsScreen extends BackendScreen {
         for (JSONObject player : players) {
             boolean mine = me != null && me.equals(player.optString("uuid"));
             List<TextTable.Cell> cells = new ArrayList<>();
-            cells.add(cell(player.optString("username", "Unknown"), mine ? QueueStatus.COLOR_ACCENT : QueueStatus.COLOR_TEXT));
+            cells.add(cell(player.optString("username", "Unknown"), mine ? Colors.ACCENT : Colors.TEXT));
             cells.add(MatchHistoryScreen.result(result, player.optBoolean("isWinner"), ranked));
             cells.add(time(player, "rtaMs"));
             if (paced) {
                 double pace = player.optDouble("pace", 1);
-                cells.add(cell(Double.isNaN(pace) ? "" : RunModifier.format(pace), QueueStatus.COLOR_MUTED));
+                cells.add(cell(Double.isNaN(pace) ? "" : RunModifier.format(pace), Colors.MUTED));
                 cells.add(time(player, "adjustedRtaMs"));
             }
             if (ranked) {
                 int elo = player.optInt("eloDelta");
-                cells.add(elo == 0 ? cell("0", QueueStatus.COLOR_MUTED)
-                        : cell((elo > 0 ? "+" : "") + elo, elo > 0 ? COLOR_WON : QueueStatus.COLOR_ERROR));
+                cells.add(elo == 0 ? cell("0", Colors.MUTED)
+                        : cell((elo > 0 ? "+" : "") + elo, elo > 0 ? Colors.GOOD : Colors.BAD));
             }
             double pp = player.optDouble("pp", 0);
-            cells.add(cell(pp > 0 ? RunLabels.pp(pp) : "", QueueStatus.COLOR_TEXT));
+            cells.add(cell(pp > 0 ? RunLabels.pp(pp) : "", Colors.TEXT));
             List<RunModifier> modifiers = RunModifiers.fromJson(player.optJSONArray("modifiers"));
             JSONArray played = player.optJSONArray("modifiers");
             if (!modifiers.isEmpty()) {
                 cells.add(TextTable.modifiers(modifiers));
             } else if (played == null || played.length() == 0) {
-                cells.add(cell("No run modifiers.", QueueStatus.COLOR_MUTED));
+                cells.add(cell("No run modifiers.", Colors.MUTED));
             } else {
-                cells.add(cell(names(played), QueueStatus.COLOR_TEXT));
+                cells.add(cell(names(played), Colors.TEXT));
             }
             table.row(cells.toArray(new TextTable.Cell[0]));
         }
@@ -182,8 +182,8 @@ public class MatchDetailsScreen extends BackendScreen {
 
     private static TextTable.Cell time(JSONObject player, String key) {
         return player.isNull(key) || !player.has(key)
-                ? cell("-", QueueStatus.COLOR_MUTED)
-                : cell(RunLabels.time(player.optLong(key)), QueueStatus.COLOR_TEXT);
+                ? cell("-", Colors.MUTED)
+                : cell(RunLabels.time(player.optLong(key)), Colors.TEXT);
     }
 
     private static String names(JSONArray modifiers) {
@@ -236,11 +236,11 @@ public class MatchDetailsScreen extends BackendScreen {
                 }
             }
             TextTable.Cell[] row = new TextTable.Cell[players.size() + 1];
-            row[0] = cell(RunLabels.split(name).getString(), QueueStatus.COLOR_MUTED);
+            row[0] = cell(RunLabels.split(name).getString(), Colors.MUTED);
             for (int i = 0; i < times.size(); i++) {
                 Long rta = times.get(i).get(name);
-                row[i + 1] = rta == null ? cell("-", QueueStatus.COLOR_MUTED)
-                        : cell(RunLabels.time(rta), reached > 1 && rta == best ? COLOR_WON : QueueStatus.COLOR_TEXT);
+                row[i + 1] = rta == null ? cell("-", Colors.MUTED)
+                        : cell(RunLabels.time(rta), reached > 1 && rta == best ? Colors.GOOD : Colors.TEXT);
             }
             table.row(row);
         }

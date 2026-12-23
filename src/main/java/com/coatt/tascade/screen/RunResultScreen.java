@@ -1,8 +1,6 @@
 package com.coatt.tascade.screen;
 
-import com.coatt.tascade.chat.MatchChatDock;
-import com.coatt.tascade.chat.MatchChatOverlay;
-import com.coatt.tascade.finish.RunFinish;
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.finish.RunSummary;
 import com.coatt.tascade.hud.RunLabels;
 import com.coatt.tascade.integration.RunRecorder;
@@ -10,71 +8,44 @@ import com.coatt.tascade.network.RunState;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.TitleScreen;
-import net.minecraft.client.gui.widget.AbstractButtonWidget;
 import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.util.Rect2i;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.text.LiteralText;
 import net.minecraft.text.StringRenderable;
-import net.minecraft.util.math.MathHelper;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+
+import static com.coatt.tascade.screen.TextTable.cell;
 
 @Environment(EnvType.CLIENT)
-public class RunResultScreen extends TascadeScreen implements MatchChatDock {
-    private static final long FADE_MS = 600;
-    private static final int LEFT = 14;
-    private static final int LINE = 12;
-    private static final int COLUMN_GAP = 16;
-    private static final int COLOR_FASTER = 0x55FF55;
+public class RunResultScreen extends ResultScreen {
     private static final String NO_TIME = "-";
+    // room for the chat, which needs 100 of its own smaller pixels
+    private static final int MIN_SIDE_WIDTH = 100;
+    private static final int CARD_HEIGHT = 40;
+    private static final int MAX_CARD_WIDTH = 160;
+    private static final int MAX_NAME_WIDTH = 72;
 
-    private final RunSummary summary;
     private final Screen parent;
-    private final long openedAt = System.currentTimeMillis();
-    private int contentRight = 0;
 
     public RunResultScreen(RunSummary summary) {
         this(summary, null);
     }
 
     public RunResultScreen(RunSummary summary, Screen parent) {
-        super(summary.title());
-        this.summary = summary;
+        super(summary);
         this.parent = parent;
     }
 
     @Override
     protected void init() {
-        if (this.parent != null) {
-            this.addButton(new ButtonWidget(LEFT, this.height - 20 - 10, 100, 20, new LiteralText("Back"),
-                    buttonWidget -> this.onClose()));
+        if (this.parent == null) {
+            leaveButtons("Back to Menu");
             return;
         }
-        this.addButton(new ButtonWidget(
-                LEFT,
-                this.height - 20 - 10,
-                100,
-                20,
-                new LiteralText("Back to Menu"),
-                buttonWidget -> {
-                    if (this.client.world != null) {
-                        this.client.world.disconnect();
-                        this.client.disconnect();
-                    }
-                    this.client.openScreen(new TitleScreen());
-                }
-        ));
-        this.addButton(new ButtonWidget(
-                LEFT + 110,
-                this.height - 20 - 10,
-                100,
-                20,
-                new LiteralText("Spectate"),
-                buttonWidget -> this.onClose()
-        ));
+        this.addButton(new ButtonWidget(LEFT, buttonY(), 100, 20, new LiteralText("Back"), buttonWidget -> this.onClose()));
     }
 
     @Override
@@ -83,141 +54,200 @@ public class RunResultScreen extends TascadeScreen implements MatchChatDock {
             this.client.openScreen(this.parent);
             return;
         }
-        RunFinish.clearTitle(this.client);
-        this.client.openScreen(null);
+        super.onClose();
     }
 
     @Override
     protected float backgroundAlpha() {
-        return this.parent != null ? 1f : fade();
+        return this.parent != null ? 1f : super.backgroundAlpha();
     }
 
     @Override
-    public void render(MatrixStack matrices, int mouseX, int mouseY, float delta) {
-        float alpha = fade();
-        this.renderBackground(matrices);
-        contentRight = LEFT + 2 * this.textRenderer.getWidth(summary.title());
-        for (AbstractButtonWidget button : this.buttons) button.setAlpha(alpha);
-
-        // whole-number scale
-        matrices.push();
-        matrices.scale(2f, 2f, 1f);
-        this.textRenderer.drawWithShadow(matrices, summary.title(), LEFT / 2f, LEFT / 2f,
-                withAlpha(QueueStatus.COLOR_TEXT, alpha));
-        matrices.pop();
-
-        int y = LEFT + 24;
-        y = line(matrices, summary.subtitle(), LEFT, y, QueueStatus.COLOR_TEXT, alpha);
-        y = line(matrices, new LiteralText(context()), LEFT, y, QueueStatus.COLOR_MUTED, alpha);
-        y = line(matrices, new LiteralText(summary.reason()), LEFT, y, QueueStatus.COLOR_MUTED, alpha);
-
-        y = splitTable(matrices, y + 8, alpha);
-        rating(matrices, y + 8, alpha);
-
-        super.render(matrices, mouseX, mouseY, delta);
-    }
-
-    private String context() {
+    protected String context() {
         StringBuilder context = new StringBuilder(summary.ranked ? "Ranked" : "Solo");
         if (summary.seedType != null && !summary.seedType.isEmpty()) {
-            context.append(" / ").append(RunLabels.seedType(summary.seedType));
+            context.append(" · ").append(RunLabels.seedType(summary.seedType));
         }
         if (summary.bastionType != null && !summary.bastionType.isEmpty()) {
-            context.append(" / ").append(RunLabels.bastion(summary.bastionType));
+            context.append(" · ").append(RunLabels.bastion(summary.bastionType));
         }
         return context.toString();
     }
 
-    private int splitTable(MatrixStack matrices, int y, float alpha) {
-        List<String> rows = new ArrayList<>();
-        for (String split : RunRecorder.trackedSplits()) {
-            if (summary.playerSplits.containsKey(split) || summary.opponentSplits.containsKey(split)) rows.add(split);
-        }
-        if (rows.isEmpty()) {
-            return line(matrices, new LiteralText("No splits recorded"), LEFT, y, QueueStatus.COLOR_MUTED, alpha);
+    @Override
+    protected void renderResult(MatrixStack matrices, int top, int mouseX, int mouseY) {
+        int room = this.width - 2 * LEFT - 2 * PADDING;
+        int besideCards = room - GAP - MIN_SIDE_WIDTH;
+        Splits splits = splits(besideCards);
+        boolean cardsBeside = splits.table.width(this.textRenderer, besideCards) <= besideCards;
+        if (!cardsBeside) {
+            splits = splits(room);
+            top = ratingLine(matrices, top);
         }
 
+        int maxWidth = cardsBeside ? besideCards : room;
+        int rows = Math.max(1, splits.rows);
+        int bottom = Math.min(contentBottom(), top + 2 * PADDING + (splits.rows > 0 ? rows + 1 : 1) * TextTable.ROW_HEIGHT - 3);
+        int right = LEFT + 2 * PADDING + (splits.rows > 0 ? splits.table.width(this.textRenderer, maxWidth)
+                : this.textRenderer.getWidth("No splits recorded"));
+        panel(matrices, LEFT, top, right, bottom);
+        if (splits.rows > 0) {
+            splits.table.alpha(alpha).render(matrices, this.textRenderer, LEFT + PADDING, top + PADDING, maxWidth,
+                    contentBottom(), mouseX, mouseY, false);
+        } else {
+            text(matrices, "No splits recorded", LEFT + PADDING, top + PADDING, Colors.MUTED);
+        }
+
+        sideLeft = right + GAP;
+        sideTop = cardsBeside ? cards(matrices, sideLeft, top) + GAP : top;
+    }
+
+    // splits
+
+    private static final class Splits {
+        final TextTable table = new TextTable();
+        int rows = 0;
+    }
+
+    private Splits splits(int maxWidth) {
+        Splits splits = splits(maxWidth, false);
+        return splits != null ? splits : splits(maxWidth, true);
+    }
+
+    // null when there's no room for the gaps: then the times themselves show who was faster
+    private Splits splits(int maxWidth, boolean colorTimes) {
         boolean versus = summary.ranked && summary.opponentName != null;
-        int labelWidth = this.textRenderer.getWidth("Split");
-        for (String split : rows) labelWidth = Math.max(labelWidth, this.textRenderer.getWidth(RunLabels.split(split)));
-        int youX = LEFT + labelWidth + COLUMN_GAP;
-        int timeWidth = Math.max(this.textRenderer.getWidth(RunLabels.time(0)), this.textRenderer.getWidth("You"));
-        int opponentX = youX + timeWidth + COLUMN_GAP;
+        Splits splits = new Splits();
+        TextTable table = splits.table;
+        table.column("Split");
+        table.column(versus ? "You" : "Time").alignRight();
+        if (versus) table.column(opponentName()).alignRight();
+        TextTable.Column difference = table.column(versus ? "Gap" : "Took").alignRight().optional();
 
-        text(matrices, new LiteralText("Split"), LEFT, y, QueueStatus.COLOR_MUTED, alpha);
-        text(matrices, new LiteralText("You"), youX, y, QueueStatus.COLOR_MUTED, alpha);
-        if (versus) text(matrices, new LiteralText(summary.opponentName), opponentX, y, QueueStatus.COLOR_MUTED, alpha);
-        y += LINE;
-
-        for (String split : rows) {
+        for (String split : RunRecorder.trackedSplits()) {
             Long mine = summary.playerSplits.get(split);
             Long theirs = summary.opponentSplits.get(split);
-            text(matrices, RunLabels.split(split), LEFT, y, QueueStatus.COLOR_TEXT, alpha);
-            text(matrices, new LiteralText(mine != null ? RunLabels.time(mine) : NO_TIME), youX, y,
-                    timeColor(mine, theirs, versus), alpha);
-            if (versus) {
-                text(matrices, new LiteralText(theirs != null ? RunLabels.time(theirs) : NO_TIME), opponentX, y,
-                        timeColor(theirs, mine, true), alpha);
+            if (mine == null && theirs == null) continue;
+            splits.rows++;
+            TextTable.Cell name = cell(RunLabels.split(split).getString(), Colors.TEXT);
+            if (!versus) {
+                table.row(name, time(mine, Colors.TEXT), cell(mine != null ? RunLabels.tenths(took(mine)) : "", Colors.MUTED));
+                continue;
             }
-            y += LINE;
+            table.row(name,
+                    time(mine, !colorTimes ? Colors.TEXT : faster(mine, theirs) ? Colors.GOOD : Colors.MUTED),
+                    time(theirs, colorTimes && faster(theirs, mine) ? Colors.GOOD : Colors.MUTED),
+                    mine == null || theirs == null ? cell("", Colors.MUTED)
+                            : cell(RunLabels.gap(mine - theirs), mine <= theirs ? Colors.GOOD : Colors.BAD));
+        }
+        table.width(this.textRenderer, maxWidth);
+        return colorTimes || !versus || table.shows(difference) ? splits : null;
+    }
+
+    private static TextTable.Cell time(Long time, int color) {
+        return time != null ? cell(RunLabels.time(time), color) : cell(NO_TIME, Colors.MUTED);
+    }
+
+    private static boolean faster(Long time, Long other) {
+        return time != null && (other == null || time <= other);
+    }
+
+    // since the split before it, which isn't always the one above: a fortress can come before the bastion
+    private long took(long time) {
+        long before = 0;
+        for (Map.Entry<String, Long> split : summary.playerSplits.entrySet()) {
+            if (split.getValue() < time) before = Math.max(before, split.getValue());
+        }
+        return time - before;
+    }
+
+    private String opponentName() {
+        String name = summary.opponentName;
+        if (this.textRenderer.getWidth(name) <= MAX_NAME_WIDTH) return name;
+        return this.textRenderer.trimToWidth(name, MAX_NAME_WIDTH - this.textRenderer.getWidth("...")) + "...";
+    }
+
+    // rating
+
+    private boolean hasElo() {
+        return summary.ranked && summary.newElo != null;
+    }
+
+    private boolean hasPp() {
+        return !Double.isNaN(summary.ppAwarded) && summary.ppAwarded > 0;
+    }
+
+    private String eloDelta() {
+        return (summary.eloDelta > 0 ? "+" : "") + summary.eloDelta;
+    }
+
+    private int eloDeltaColor() {
+        return summary.eloDelta > 0 ? Colors.GOOD : summary.eloDelta < 0 ? Colors.BAD : Colors.MUTED;
+    }
+
+    private String ppTotal() {
+        return Double.isNaN(summary.newTotalPP) ? "" : RunLabels.pp(summary.newTotalPP) + " total";
+    }
+
+    // returns where they end
+    private int cards(MatrixStack matrices, int left, int top) {
+        int width = this.width - LEFT - left;
+        if (summary.unrated || !summary.ratingKnown) {
+            String error = summary.unrated ? null : RunState.lastError;
+            String note = summary.unrated ? "Unrated" : error != null ? error : "Loading results...";
+            width = Math.min(MAX_CARD_WIDTH, width);
+            List<StringRenderable> lines = this.textRenderer.wrapLines(new LiteralText(note), width - 2 * PADDING);
+            int bottom = top + 2 * PADDING + lines.size() * TextTable.ROW_HEIGHT - 3;
+            panel(matrices, left, top, left + width, bottom);
+            int y = top + PADDING;
+            for (StringRenderable line : lines) {
+                this.textRenderer.drawWithShadow(matrices, line, left + PADDING, y,
+                        withAlpha(error != null ? Colors.BAD : Colors.MUTED, alpha));
+                y += TextTable.ROW_HEIGHT;
+            }
+            return bottom;
+        }
+
+        boolean both = hasElo() && hasPp();
+        boolean sideBySide = both && width >= 2 * MIN_SIDE_WIDTH + GAP;
+        int cardWidth = Math.min(MAX_CARD_WIDTH, sideBySide ? (width - GAP) / 2 : width);
+        int y = top;
+        if (hasElo()) {
+            card(matrices, left, y, cardWidth, "Elo", "", String.valueOf(summary.newElo), eloDelta(), eloDeltaColor());
+            if (sideBySide) left += cardWidth + GAP;
+            else y += CARD_HEIGHT + (both ? GAP : 0);
+        }
+        if (hasPp()) {
+            card(matrices, left, y, cardWidth, "This run", ppTotal(), RunLabels.pp(summary.ppAwarded), "", Colors.TEXT);
+            y += CARD_HEIGHT;
         }
         return y;
     }
 
-    private void rating(MatrixStack matrices, int y, float alpha) {
-        if (summary.unrated) {
-            line(matrices, new LiteralText("Unrated"), LEFT, y, QueueStatus.COLOR_MUTED, alpha);
-            return;
+    private void card(MatrixStack matrices, int left, int top, int width, String label, String note,
+                      String value, String change, int changeColor) {
+        panel(matrices, left, top, left + width, top + CARD_HEIGHT);
+        int x = left + PADDING;
+        drawSmall(matrices, label, x, top + PADDING, withAlpha(Colors.MUTED, alpha));
+        drawSmall(matrices, note, left + width - PADDING - smallWidth(note), top + PADDING, withAlpha(Colors.MUTED, alpha));
+        big(matrices, new LiteralText(value), x, top + PADDING + 11, Colors.TEXT);
+        text(matrices, change, x + 2 * this.textRenderer.getWidth(value) + 5, top + PADDING + 18, changeColor);
+    }
+
+    // the same on one line, for windows with no room for cards. returns where the next thing goes
+    private int ratingLine(MatrixStack matrices, int y) {
+        y -= 3;
+        if (summary.unrated || !summary.ratingKnown) {
+            String error = summary.unrated ? null : RunState.lastError;
+            text(matrices, summary.unrated ? "Unrated" : error != null ? error : "Loading results...", LEFT, y,
+                    error != null ? Colors.BAD : Colors.MUTED);
+            return y + LINE + 3;
         }
-        if (!summary.ratingKnown) {
-            String error = RunState.lastError;
-            if (error != null) line(matrices, new LiteralText(error), LEFT, y, QueueStatus.COLOR_ERROR, alpha);
-            else line(matrices, new LiteralText("Loading results..."), LEFT, y, QueueStatus.COLOR_MUTED, alpha);
-            return;
-        }
-        if (summary.ranked && summary.newElo != null) {
-            String delta = (summary.eloDelta >= 0 ? "+" : "") + summary.eloDelta;
-            y = line(matrices, new LiteralText("Elo: " + summary.newElo + " (" + delta + ")"), LEFT, y,
-                    QueueStatus.COLOR_TEXT, alpha);
-        }
-        if (!Double.isNaN(summary.ppAwarded) && summary.ppAwarded > 0) {
-            String total = Double.isNaN(summary.newTotalPP) ? "" : " (total " + RunLabels.pp(summary.newTotalPP) + ")";
-            line(matrices, new LiteralText(RunLabels.pp(summary.ppAwarded) + total), LEFT, y,
-                    QueueStatus.COLOR_TEXT, alpha);
-        }
-    }
-
-    private static int timeColor(Long time, Long other, boolean versus) {
-        if (time == null) return QueueStatus.COLOR_MUTED;
-        if (!versus) return QueueStatus.COLOR_TEXT;
-        return other == null || time <= other ? COLOR_FASTER : QueueStatus.COLOR_MUTED;
-    }
-
-    private int line(MatrixStack matrices, StringRenderable text, int x, int y, int rgb, float alpha) {
-        text(matrices, text, x, y, rgb, alpha);
-        return y + LINE;
-    }
-
-    private void text(MatrixStack matrices, StringRenderable text, int x, int y, int rgb, float alpha) {
-        this.textRenderer.drawWithShadow(matrices, text, x, y, withAlpha(rgb, alpha));
-        contentRight = Math.max(contentRight, x + this.textRenderer.getWidth(text));
-    }
-
-    @Override
-    public Rect2i matchChatArea() {
-        int right = this.width - LEFT;
-        int left = Math.max(contentRight + COLUMN_GAP * 2, right - MatchChatOverlay.dockedWidth(this.client));
-        int top = LEFT + 24;
-        return new Rect2i(left, top, right - left, this.height - 10 - top);
-    }
-
-    private float fade() {
-        return MathHelper.clamp((System.currentTimeMillis() - openedAt) / (float) FADE_MS, 0f, 1f);
-    }
-
-    // alpha below 4 renders fully opaque so the fade starts from 5
-    private static int withAlpha(int rgb, float alpha) {
-        int a = Math.max(5, Math.round(alpha * 255));
-        return (a << 24) | (rgb & 0xFFFFFF);
+        List<String> parts = new ArrayList<>();
+        if (hasElo()) parts.add(summary.newElo + " elo (" + eloDelta() + ")");
+        if (hasPp()) parts.add(RunLabels.pp(summary.ppAwarded) + (ppTotal().isEmpty() ? "" : " (" + ppTotal() + ")"));
+        if (parts.isEmpty()) return y + 3;
+        text(matrices, String.join(" · ", parts), LEFT, y, Colors.TEXT);
+        return y + LINE + 3;
     }
 }

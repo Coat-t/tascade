@@ -1,6 +1,8 @@
 package com.coatt.tascade.screen;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.Main;
+import com.coatt.tascade.hud.HudScale;
 import com.coatt.tascade.hud.RunLabels;
 import com.coatt.tascade.network.RunState;
 import com.coatt.tascade.network.TascadeClient;
@@ -25,7 +27,6 @@ public abstract class TascadeScreen extends Screen {
     private static final int FACE_GAP = 4;
     public static final int TOP_BAR_HEIGHT = 20;
     private static final int TOP_BAR_TEXT_Y = 6;
-    private static final int TOP_BAR_BACKGROUND = 0x90000000;
 
     private boolean topBarShown = false;
 
@@ -73,13 +74,13 @@ public abstract class TascadeScreen extends Screen {
 
     protected void renderTopBar(MatrixStack matrices) {
         topBarShown = true;
-        fill(matrices, 0, 0, this.width, TOP_BAR_HEIGHT, TOP_BAR_BACKGROUND);
+        fill(matrices, 0, 0, this.width, TOP_BAR_HEIGHT, Colors.HUD_PANEL);
         int y = TOP_BAR_TEXT_Y;
-        this.drawStringWithShadow(matrices, this.textRenderer, "Tascade (Beta)", 14, y, QueueStatus.COLOR_TEXT);
+        this.drawStringWithShadow(matrices, this.textRenderer, "Tascade (Beta)", 14, y, Colors.TEXT);
 
         if (Main.profileStatus == Main.ProfileState.SUCCESS && Main.nickname != null && Main.pp != null && Main.elo != null) {
             int x = this.width - 14 - this.textRenderer.getWidth(Main.nickname);
-            this.drawStringWithShadow(matrices, this.textRenderer, Main.nickname, x, y, QueueStatus.COLOR_TEXT);
+            this.drawStringWithShadow(matrices, this.textRenderer, Main.nickname, x, y, Colors.TEXT);
             String uuid = TascadeClient.getInstance().getPlayerUuid();
             if (uuid != null) {
                 x -= FACE_GAP + FACE_SIZE;
@@ -87,14 +88,14 @@ public abstract class TascadeScreen extends Screen {
             }
             String pp = RunLabels.pp(Main.pp);
             x -= 10 + this.textRenderer.getWidth(pp);
-            this.drawStringWithShadow(matrices, this.textRenderer, pp, x, y, QueueStatus.COLOR_MUTED);
+            this.drawStringWithShadow(matrices, this.textRenderer, pp, x, y, Colors.MUTED);
             String elo = Main.elo + "elo";
             x -= 10 + this.textRenderer.getWidth(elo);
-            this.drawStringWithShadow(matrices, this.textRenderer, elo, x, y, QueueStatus.COLOR_MUTED);
+            this.drawStringWithShadow(matrices, this.textRenderer, elo, x, y, Colors.MUTED);
         } else if (Main.profileStatus == Main.ProfileState.LOADING) {
             String loading = "Loading profile...";
             this.drawStringWithShadow(matrices, this.textRenderer, loading,
-                    this.width - 14 - this.textRenderer.getWidth(loading), y, QueueStatus.COLOR_MUTED);
+                    this.width - 14 - this.textRenderer.getWidth(loading), y, Colors.MUTED);
         } else if (!RunState.connected) {
             String reconnecting = QueueStatus.connection();
             this.drawStringWithShadow(matrices, this.textRenderer, reconnecting,
@@ -102,8 +103,32 @@ public abstract class TascadeScreen extends Screen {
         } else {
             String failed = "Failed to load";
             this.drawStringWithShadow(matrices, this.textRenderer, failed,
-                    this.width - 14 - this.textRenderer.getWidth(failed), y, 0x994242);
+                    this.width - 14 - this.textRenderer.getWidth(failed), y, Colors.BAD);
         }
+    }
+
+    // a dark plate behind text, so it doesn't depend on what the background shows there
+    protected static void panel(MatrixStack matrices, int left, int top, int right, int bottom, float alpha) {
+        fill(matrices, left, top, right, bottom, Colors.fade(Colors.PANEL, alpha));
+    }
+
+    // one GUI-scale step smaller than the rest
+    protected void drawSmall(MatrixStack matrices, String text, float x, float y, int color) {
+        float scale = HudScale.oneStepSmaller(this.client);
+        matrices.push();
+        matrices.translate(HudScale.snapToScreenPixel(this.client, x), HudScale.snapToScreenPixel(this.client, y), 0);
+        matrices.scale(scale, scale, 1f);
+        this.textRenderer.drawWithShadow(matrices, text, 0, 0, color);
+        matrices.pop();
+    }
+
+    protected float smallWidth(String text) {
+        return this.textRenderer.getWidth(text) * HudScale.oneStepSmaller(this.client);
+    }
+
+    // alpha below 4 renders fully opaque, so a fade starts from 5
+    static int withAlpha(int rgb, float alpha) {
+        return Colors.alpha(rgb, Math.max(5, Math.round(alpha * 255)));
     }
 
     protected Identifier backgroundImage() {

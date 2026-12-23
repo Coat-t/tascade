@@ -1,5 +1,6 @@
 package com.coatt.tascade.screen;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.hud.HudScale;
 import com.coatt.tascade.modifier.ModifierEffects;
 import com.coatt.tascade.modifier.RunModifier;
@@ -20,7 +21,6 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.LiteralText;
 import net.minecraft.text.StringRenderable;
 import net.minecraft.text.TextColor;
-import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
 import org.lwjgl.opengl.GL11;
@@ -139,7 +139,7 @@ public class RunModifiersScreen extends TascadeScreen {
     }
 
     static StringRenderable forcedNote() {
-        return new LiteralText("Forced by the host").formatted(Formatting.GOLD);
+        return Colors.text("Forced by the host", Colors.HIGHLIGHT);
     }
 
     public static final int ICON_ROW_FRAME = PICKED_FRAME;
@@ -156,7 +156,7 @@ public class RunModifiersScreen extends TascadeScreen {
             boolean hover = mouseX >= x && mouseX < x + PICKED_FRAME && mouseY >= y && mouseY < y + PICKED_FRAME;
             if (hover) hovered = modifier;
             fill(matrices, x, y, x + PICKED_FRAME, y + PICKED_FRAME, hover ? ITEM_HOVERED : ICON_BACKGROUND);
-            outline(matrices, x, y, PICKED_FRAME, PICKED_FRAME, 0xFF000000 | modifier.type.color);
+            outline(matrices, x, y, PICKED_FRAME, PICKED_FRAME, Colors.opaque(modifier.type.color));
             client.getItemRenderer().renderInGui(modifier.icon(), x + (PICKED_FRAME - 16) / 2, y + (PICKED_FRAME - 16) / 2);
             if (Boolean.TRUE.equals(ModifierEffects.charge(modifier.id))) {
                 renderReady(matrices, client, x + PICKED_FRAME - READY_SIZE + READY_OVERHANG, y - READY_OVERHANG);
@@ -236,7 +236,7 @@ public class RunModifiersScreen extends TascadeScreen {
         int color = multiplier == 0 ? Type.ALTERNATIVE.color
                 : multiplier > 1 ? Type.INCREASE.color
                 : multiplier < 1 ? Type.DECREASE.color
-                : QueueStatus.COLOR_TEXT;
+                : Colors.TEXT;
         matrices.push();
         matrices.translate(this.width / 2f - this.textRenderer.getWidth(label) * MULTIPLIER_SCALE / 2f, MULTIPLIER_TOP, 0);
         matrices.scale(MULTIPLIER_SCALE, MULTIPLIER_SCALE, 1f);
@@ -249,7 +249,7 @@ public class RunModifiersScreen extends TascadeScreen {
                 : "Scales the pp a run earns. In ranked, your time is divided by your pace ("
                         + RunModifier.format(pace) + ").";
         drawSmall(matrices, note, this.width / 2, MULTIPLIER_TOP + 8 * MULTIPLIER_SCALE + 4,
-                refusal != null ? QueueStatus.COLOR_ERROR : QueueStatus.COLOR_MUTED, true);
+                refusal != null ? Colors.BAD : Colors.MUTED, true);
     }
 
     private RunModifier renderColumn(MatrixStack matrices, Column column, int mouseX, int mouseY) {
@@ -278,8 +278,8 @@ public class RunModifiersScreen extends TascadeScreen {
             int track = listBottom - listTop;
             int thumb = Math.max(8, track * track / column.contentHeight());
             int thumbTop = listTop + (track - thumb) * column.scroll / maxScroll(column);
-            fill(matrices, barX, listTop, barX + BAR_WIDTH, listBottom, 0x30FFFFFF);
-            fill(matrices, barX, thumbTop, barX + BAR_WIDTH, thumbTop + thumb, 0x80FFFFFF);
+            fill(matrices, barX, listTop, barX + BAR_WIDTH, listBottom, Colors.SCROLL_TRACK);
+            fill(matrices, barX, thumbTop, barX + BAR_WIDTH, thumbTop + thumb, Colors.SCROLL_THUMB);
         }
         return hovered;
     }
@@ -291,26 +291,26 @@ public class RunModifiersScreen extends TascadeScreen {
         hover = hover && available;
         fill(matrices, x, y, x + width, y + ITEM_HEIGHT, hover && !picked ? ITEM_HOVERED : ITEM_BACKGROUND);
         if (picked) fill(matrices, x, y, x + width, y + ITEM_HEIGHT, ITEM_PICKED_ALPHA << 24 | color);
-        if (picked) outline(matrices, x, y, width, ITEM_HEIGHT, 0xFF000000 | color);
+        if (picked) outline(matrices, x, y, width, ITEM_HEIGHT, Colors.opaque(color));
         else if (hover) outline(matrices, x, y, width, ITEM_HEIGHT, 0x80FFFFFF);
 
         int iconX = x + ITEM_PADDING;
         int iconY = y + (ITEM_HEIGHT - ICON_FRAME) / 2;
         fill(matrices, iconX, iconY, iconX + ICON_FRAME, iconY + ICON_FRAME, ICON_BACKGROUND);
-        outline(matrices, iconX, iconY, ICON_FRAME, ICON_FRAME, 0xFF000000 | color);
+        outline(matrices, iconX, iconY, ICON_FRAME, ICON_FRAME, Colors.opaque(color));
         this.itemRenderer.renderInGui(modifier.icon(), iconX + (ICON_FRAME - 16) / 2, iconY + (ICON_FRAME - 16) / 2);
 
         int textX = iconX + ICON_FRAME + 5;
         int right = x + width - ITEM_PADDING;
         this.textRenderer.drawWithShadow(matrices, trim(modifier.name, right - textX, 1f), textX, y + 5,
-                QueueStatus.COLOR_TEXT);
+                Colors.TEXT);
 
         String multiplier = RunModifier.format(modifier.multiplier);
         int multiplierWidth = this.textRenderer.getWidth(multiplier);
         this.textRenderer.drawWithShadow(matrices, multiplier, right - multiplierWidth, y + 17, color);
         float scale = HudScale.oneStepSmaller(this.client);
         String description = trim(modifier.description, right - multiplierWidth - 4 - textX, scale);
-        drawSmall(matrices, description, textX, y + 18, QueueStatus.COLOR_MUTED, false);
+        drawSmall(matrices, description, textX, y + 18, Colors.MUTED, false);
         if (!available) fill(matrices, x, y, x + width, y + ITEM_HEIGHT, UNAVAILABLE_SHADE);
     }
 
@@ -325,7 +325,7 @@ public class RunModifiersScreen extends TascadeScreen {
                 : RunModifiers.isSelected(modifier) ? "Click to remove"
                 : blocker != null ? "Can't be played with " + blocker.name : "Click to add";
         lines.add(new LiteralText(action)
-                .styled(style -> style.withColor(TextColor.fromRgb(QueueStatus.COLOR_MUTED))));
+                .styled(style -> style.withColor(TextColor.fromRgb(Colors.MUTED))));
         return lines;
     }
 
@@ -333,7 +333,7 @@ public class RunModifiersScreen extends TascadeScreen {
         List<StringRenderable> lines = new ArrayList<>();
         lines.add(new LiteralText(modifier.name).styled(style -> style.withColor(TextColor.fromRgb(modifier.type.color))));
         for (StringRenderable line : textRenderer.wrapLines(new LiteralText(modifier.description), TOOLTIP_WIDTH)) {
-            lines.add(new LiteralText(line.getString()).styled(style -> style.withColor(TextColor.fromRgb(QueueStatus.COLOR_MUTED))));
+            lines.add(new LiteralText(line.getString()).styled(style -> style.withColor(TextColor.fromRgb(Colors.MUTED))));
         }
         String effect = modifier.type == Type.ALTERNATIVE
                 ? "No pp (" + RunModifier.format(0) + "), not in ranked"
@@ -342,8 +342,8 @@ public class RunModifiersScreen extends TascadeScreen {
                 .styled(style -> style.withColor(TextColor.fromRgb(modifier.type.color))));
         Boolean ready = ModifierEffects.charge(modifier.id);
         if (ready != null) {
-            lines.add(ready ? new LiteralText("Ready: not used yet this run").formatted(Formatting.GREEN)
-                    : new LiteralText("Used this run").formatted(Formatting.GRAY));
+            lines.add(ready ? Colors.text("Ready: not used yet this run", Colors.GOOD)
+                    : Colors.text("Used this run", Colors.MUTED));
         }
         return lines;
     }

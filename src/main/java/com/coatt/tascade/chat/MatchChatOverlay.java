@@ -1,5 +1,6 @@
 package com.coatt.tascade.chat;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.hud.HudScale;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.fabricmc.api.EnvType;
@@ -35,10 +36,7 @@ public final class MatchChatOverlay {
     private static final int DOCKED_MAX_LINES = 12;
     private static final int MIN_DOCKED_WIDTH = 100;
     private static final int SCROLL_LINES = 3;
-    private static final int BACKGROUND = 0x90000000;
     private static final int INPUT_BACKGROUND = 0x60000000;
-    private static final int COLOR_TEXT = 0xFFFFFF;
-    private static final int COLOR_MUTED = 0x999999;
     private static final int MAX_LENGTH = 256;
 
     private enum Surface { NONE, VANILLA, DOCKED, FLOATING }
@@ -108,17 +106,17 @@ public final class MatchChatOverlay {
         RenderSystem.scalef(scale, scale, 1f);
         MatrixStack matrices = new MatrixStack();
         RenderSystem.disableDepthTest();
-        DrawableHelper.fill(matrices, 0, 0, width, height, BACKGROUND);
+        DrawableHelper.fill(matrices, 0, 0, width, height, Colors.HUD_PANEL);
         DrawableHelper.fill(matrices, 0, inputTop, width, height, INPUT_BACKGROUND);
 
         int first = lines.size() - shown - scroll;
         for (int i = 0; i < shown; i++) {
-            textRenderer.drawWithShadow(matrices, lines.get(first + i), PADDING, PADDING + i * LINE_HEIGHT, COLOR_TEXT);
+            textRenderer.drawWithShadow(matrices, lines.get(first + i), PADDING, PADDING + i * LINE_HEIGHT, Colors.TEXT);
         }
 
         int textY = inputTop + (INPUT_HEIGHT - 8) / 2;
         if (!canType) {
-            textRenderer.drawWithShadow(matrices, "Chat closed", PADDING, textY, COLOR_MUTED);
+            textRenderer.drawWithShadow(matrices, "Chat closed", PADDING, textY, Colors.MUTED);
         } else {
             TextFieldWidget field = input(client);
             if (focusRequested) {
@@ -138,7 +136,7 @@ public final class MatchChatOverlay {
                 if (canFocus(client)) {
                     Text key = client.options.keyChat.getBoundKeyLocalizedText();
                     textRenderer.drawWithShadow(matrices, new LiteralText("Press ").append(key).append(" to chat"),
-                            field.x, textY, COLOR_MUTED);
+                            field.x, textY, Colors.MUTED);
                 }
             } else {
                 field.render(matrices, (int) localX(mouseX(client)), (int) localY(mouseY(client)), 0f);
@@ -286,7 +284,7 @@ public final class MatchChatOverlay {
             input = new TextFieldWidget(client.textRenderer, 0, 0, 0, LINE_HEIGHT, new LiteralText(""));
             input.setMaxLength(MAX_LENGTH);
             input.setHasBorder(false);
-            input.setEditableColor(COLOR_TEXT);
+            input.setEditableColor(Colors.TEXT);
         }
         return input;
     }

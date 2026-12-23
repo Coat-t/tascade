@@ -1,5 +1,6 @@
 package com.coatt.tascade.replay.play;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.mixin.access.HandledScreenAccessor;
 import com.coatt.tascade.mixin.access.ScreenHandlerAccessor;
 import com.coatt.tascade.replay.RecordCodec;
@@ -182,7 +183,7 @@ final class RecordedScreenView {
             if (slotId < 0 || slotId >= handler.slots.size()) continue;
             Slot slot = handler.slots.get(slotId);
             int alpha = (int) (255 * (1 - age / 250f));
-            int color = alpha << 24 | 0xFFD24A;
+            int color = Colors.alpha(Colors.HIGHLIGHT, alpha);
             int x = left + slot.x;
             int y = top + slot.y;
             DrawableHelper.fill(matrices, x - 1, y - 1, x + 17, y, color);
@@ -196,10 +197,10 @@ final class RecordedScreenView {
         DrawableHelper.fill(matrices, 0, 0, width, height, 0x60101010);
         String label = ReplayScreens.label(info.type);
         int y = height / 2 - 10;
-        client.textRenderer.drawWithShadow(matrices, label, width / 2f - client.textRenderer.getWidth(label) / 2f, y, 0xFFFFFF);
+        client.textRenderer.drawWithShadow(matrices, label, width / 2f - client.textRenderer.getWidth(label) / 2f, y, Colors.TEXT);
         if (info.title != null && !info.title.getString().isEmpty() && !label.equals(info.title.getString())) {
             client.textRenderer.drawWithShadow(matrices, info.title,
-                    width / 2f - client.textRenderer.getWidth(info.title) / 2f, y + 12, 0xA0A0A0);
+                    width / 2f - client.textRenderer.getWidth(info.title) / 2f, y + 12, Colors.MUTED);
         }
     }
 

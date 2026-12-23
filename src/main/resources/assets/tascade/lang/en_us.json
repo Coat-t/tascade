@@ -6,6 +6,11 @@
   "tascade.split.enter_stronghold": "Entered Stronghold",
   "tascade.split.enter_end": "Entered End",
   "tascade.split.kill_ender_dragon": "Killed Dragon",
+  "tascade.settings.title": "Settings",
+  "tascade.settings.hint": "Point at a setting to see what it does.",
+  "speedrunapi.config.tascade.category.matches": "Matches",
+  "speedrunapi.config.tascade.category.runs": "Runs",
+  "speedrunapi.config.tascade.category.display": "Display",
   "speedrunapi.config.tascade.option.rankedBot": "Ranked Bot",
   "speedrunapi.config.tascade.option.rankedBot.description": "Race TascadeBot if no one in the ranked queue for longer than a minute. Does not affect your elo.",
   "speedrunapi.config.tascade.option.matchSounds": "Match Sounds",
@@ -29,6 +34,7 @@
   "speedrunapi.config.tascade.option.rememberModifiers.description": "Keep the run modifiers you picked after closing the game.",
   "speedrunapi.config.tascade.option.pauseMenuCooldown": "Pause Menu Cooldown",
   "speedrunapi.config.tascade.option.pauseMenuCooldown.description": "Seconds the run buttons stay disabled each time you open the pause menu. (Forfeit Match, Exit Run, Reset World, and the votes) 0 turns it off.",
+  "speedrunapi.config.tascade.option.pauseMenuCooldown.value": "%ss",
   "key.categories.tascade": "Tascade",
   "key.tascade.leaveQueue": "Leave Ranked Queue (Ctrl + )",
   "speedrunapi.config.tascade.category.replays": "Replays",
@@ -49,5 +55,6 @@
   "speedrunapi.config.tascade.option.replayRankedSeedChanged": "Ranked: Seed Changed",
   "speedrunapi.config.tascade.option.replayRankedSeedChanged.description": "Keep the replay of a ranked world you and your opponent voted to change the seed",
   "speedrunapi.config.tascade.option.replaySoundMaxSpeed": "Replay sounds speed up to",
+  "speedrunapi.config.tascade.option.replaySoundMaxSpeed.value": "%sx",
   "speedrunapi.config.tascade.option.replaySoundMaxSpeed.description": "The fastest playback speed a replay plays sounds at. Cap if you don't like how it sounds or having audio issues at high speeds."
 }

@@ -1,5 +1,6 @@
 package com.coatt.tascade.screen;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.network.RunState;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.fabricmc.api.EnvType;
@@ -14,7 +15,6 @@ public final class QueueStatusOverlay {
     private static final int MARGIN = 4;
     private static final int PADDING = 4;
     private static final int LINE_HEIGHT = 10;
-    private static final int BACKGROUND = 0x90000000;
     private static final String SEPARATOR = " · ";
 
     private QueueStatusOverlay() {}
@@ -28,8 +28,8 @@ public final class QueueStatusOverlay {
                 {QueueStatus.status(), SEPARATOR, QueueStatus.elapsedTime()},
         };
         int[][] colors = {
-                {QueueStatus.COLOR_ACCENT, QueueStatus.COLOR_MUTED, QueueStatus.connectionColor()},
-                {QueueStatus.COLOR_TEXT, QueueStatus.COLOR_MUTED, QueueStatus.COLOR_MUTED},
+                {Colors.ACCENT, Colors.MUTED, QueueStatus.connectionColor()},
+                {Colors.TEXT, Colors.MUTED, Colors.MUTED},
         };
 
         TextRenderer textRenderer = client.textRenderer;
@@ -48,7 +48,7 @@ public final class QueueStatusOverlay {
 
         // the panel at the very top
         RenderSystem.disableDepthTest();
-        DrawableHelper.fill(matrices, left, panelTop, right, bottom, BACKGROUND);
+        DrawableHelper.fill(matrices, left, panelTop, right, bottom, Colors.HUD_PANEL);
         for (int i = 0; i < lines.length; i++) {
             int x = left + PADDING;
             int y = panelTop + PADDING + i * LINE_HEIGHT;

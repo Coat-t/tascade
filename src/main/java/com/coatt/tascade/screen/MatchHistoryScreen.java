@@ -1,5 +1,6 @@
 package com.coatt.tascade.screen;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.hud.RunLabels;
 import com.coatt.tascade.modifier.RunModifier;
 import com.coatt.tascade.modifier.RunModifiers;
@@ -36,7 +37,6 @@ public class MatchHistoryScreen extends PagedScreen {
         }
     }
 
-    private static final int COLOR_WON = 0x55FF55;
 
     private final String uuid;
     private Filter filter = Filter.ALL;
@@ -78,7 +78,7 @@ public class MatchHistoryScreen extends PagedScreen {
         table = null;
         if (entries == null || entries.length() == 0) {
             String empty = page > 1 ? "Nothing more to show." : filter == Filter.ALL ? "No runs yet." : "None yet.";
-            this.drawStringWithShadow(matrices, this.textRenderer, empty, LEFT, TOP, QueueStatus.COLOR_MUTED);
+            this.drawStringWithShadow(matrices, this.textRenderer, empty, LEFT, TOP, Colors.MUTED);
             return;
         }
 
@@ -98,7 +98,7 @@ public class MatchHistoryScreen extends PagedScreen {
             JSONObject entry = entries.optJSONObject(i);
             table.row(row(entry != null ? entry : new JSONObject(), versus));
         }
-        table.render(matrices, this.textRenderer, LEFT, TOP, this.width - 2 * LEFT, contentBottom(), mouseX, mouseY, true);
+        table.stretch().render(matrices, this.textRenderer, LEFT, TOP, this.width - 2 * LEFT, contentBottom(), mouseX, mouseY, true);
         RunModifier hovered = table.hoveredModifier();
         if (hovered != null) this.renderTooltip(matrices, RunModifiersScreen.details(this.textRenderer, hovered), mouseX, mouseY);
     }
@@ -124,22 +124,22 @@ public class MatchHistoryScreen extends PagedScreen {
         double pp = entry.optDouble("pp", 0);
 
         List<TextTable.Cell> cells = new ArrayList<>();
-        cells.add(cell(RunLabels.ago(entry.optString("createdAt", null)), QueueStatus.COLOR_MUTED));
-        if (filter == Filter.ALL) cells.add(cell(ranked ? "Ranked" : "Solo", QueueStatus.COLOR_TEXT));
+        cells.add(cell(RunLabels.ago(entry.optString("createdAt", null)), Colors.MUTED));
+        if (filter == Filter.ALL) cells.add(cell(ranked ? "Ranked" : "Solo", Colors.TEXT));
         cells.add(result(entry.optString("result", ""), entry.optBoolean("isWinner"), ranked));
         if (versus) {
-            cells.add(cell(opponent != null ? opponent.optString("username", "Unknown") : "", QueueStatus.COLOR_TEXT));
+            cells.add(cell(opponent != null ? opponent.optString("username", "Unknown") : "", Colors.TEXT));
         }
-        cells.add(cell(seedType.isEmpty() ? "" : RunLabels.seedType(seedType), QueueStatus.COLOR_MUTED));
+        cells.add(cell(seedType.isEmpty() ? "" : RunLabels.seedType(seedType), Colors.MUTED));
         cells.add(entry.isNull("rtaMs")
-                ? cell("-", QueueStatus.COLOR_MUTED)
-                : cell(RunLabels.time(entry.optLong("rtaMs")), QueueStatus.COLOR_TEXT));
+                ? cell("-", Colors.MUTED)
+                : cell(RunLabels.time(entry.optLong("rtaMs")), Colors.TEXT));
         if (versus) {
             cells.add(!ranked || eloDelta == 0
-                    ? cell(ranked ? "0" : "", QueueStatus.COLOR_MUTED)
-                    : cell((eloDelta > 0 ? "+" : "") + eloDelta, eloDelta > 0 ? COLOR_WON : QueueStatus.COLOR_ERROR));
+                    ? cell(ranked ? "0" : "", Colors.MUTED)
+                    : cell((eloDelta > 0 ? "+" : "") + eloDelta, eloDelta > 0 ? Colors.GOOD : Colors.BAD));
         }
-        cells.add(cell(pp > 0 ? RunLabels.pp(pp) : "", QueueStatus.COLOR_TEXT));
+        cells.add(cell(pp > 0 ? RunLabels.pp(pp) : "", Colors.TEXT));
         cells.add(TextTable.modifiers(RunModifiers.fromJson(entry.optJSONArray("modifiers"))));
         return cells.toArray(new TextTable.Cell[0]);
     }
@@ -148,22 +148,22 @@ public class MatchHistoryScreen extends PagedScreen {
         if (ranked) {
             switch (result) {
                 case "COMPLETE":
-                    return won ? cell("Won", COLOR_WON) : cell("Lost", QueueStatus.COLOR_ERROR);
+                    return won ? cell("Won", Colors.GOOD) : cell("Lost", Colors.BAD);
                 case "FORFEIT":
-                    return won ? cell("Won", COLOR_WON) : cell("Forfeited", QueueStatus.COLOR_ERROR);
+                    return won ? cell("Won", Colors.GOOD) : cell("Forfeited", Colors.BAD);
                 case "DRAW":
-                    return cell("Draw", QueueStatus.COLOR_TEXT);
+                    return cell("Draw", Colors.TEXT);
                 default:
-                    return cell("Canceled", QueueStatus.COLOR_MUTED);
+                    return cell("Canceled", Colors.MUTED);
             }
         }
         switch (result) {
             case "COMPLETE":
-                return cell("Completed", COLOR_WON);
+                return cell("Completed", Colors.GOOD);
             case "FORFEIT":
-                return cell("Abandoned", QueueStatus.COLOR_MUTED);
+                return cell("Abandoned", Colors.MUTED);
             default:
-                return cell("Canceled", QueueStatus.COLOR_MUTED);
+                return cell("Canceled", Colors.MUTED);
         }
     }
 }

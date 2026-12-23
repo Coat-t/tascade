@@ -1,5 +1,6 @@
 package com.coatt.tascade.finish;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.hud.RunLabels;
 import com.coatt.tascade.network.RunState;
 import com.coatt.tascade.screen.RaceWaitScreen;
@@ -13,8 +14,7 @@ import net.minecraft.client.gui.hud.InGameHud;
 import net.minecraft.client.gui.screen.DownloadingTerrainScreen;
 import net.minecraft.server.integrated.IntegratedServer;
 import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.text.LiteralText;
-import net.minecraft.util.Formatting;
+import net.minecraft.text.MutableText;
 import net.minecraft.world.GameMode;
 import net.minecraft.world.World;
 
@@ -73,16 +73,13 @@ public final class RunFinish {
         String deadline = RunLabels.time(deadlineRtaMs);
         InGameHud hud = client.inGameHud;
         if (mine) {
-            LiteralText title = new LiteralText("Finished!");
-            LiteralText subtitle = new LiteralText(opponent + " can still win until " + deadline);
-            title.formatted(Formatting.YELLOW);
-            subtitle.formatted(Formatting.GRAY);
+            MutableText title = Colors.text("Finished!", Colors.TEXT);
+            MutableText subtitle = Colors.text(opponent + " can still win until " + deadline, Colors.MUTED);
             hud.setTitles(null, null, TITLE_FADE_IN_TICKS, TITLE_STAY_TICKS, TITLE_FADE_OUT_TICKS);
             hud.setTitles(null, subtitle, -1, -1, -1);
             hud.setTitles(title, null, -1, -1, -1);
         } else {
-            hud.setOverlayMessage(new LiteralText(opponent + " finished · finish before " + deadline + " to win")
-                    .formatted(Formatting.YELLOW), false);
+            hud.setOverlayMessage(Colors.text(opponent + " finished · finish before " + deadline + " to win", Colors.HIGHLIGHT), false);
         }
         MatchSounds.deadlineSet();
     }

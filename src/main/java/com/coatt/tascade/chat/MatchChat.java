@@ -1,5 +1,6 @@
 package com.coatt.tascade.chat;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.TascadeConfig;
 import com.coatt.tascade.network.TascadeClient;
 import net.fabricmc.api.EnvType;
@@ -7,7 +8,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.text.LiteralText;
 import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -166,7 +166,7 @@ public final class MatchChat {
     }
 
     private static Text notice(String text) {
-        return new LiteralText(text).formatted(Formatting.YELLOW);
+        return Colors.text(text, Colors.HIGHLIGHT);
     }
 
     private static Text notSent() {

@@ -1,5 +1,6 @@
 package com.coatt.tascade.network;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.Main;
 import com.coatt.tascade.TascadeConfig;
 import com.coatt.tascade.chat.MatchChat;
@@ -281,7 +282,7 @@ public class TascadeClient {
       RunState.lastError = message;
       RunState.soloSeedRequestedAtMs = 0;
       System.err.println("Server error: " + message);
-      chat(new LiteralText("" + message).formatted(Formatting.RED));
+      chat(Colors.text("" + message, Colors.BAD));
     });
 
     // reconnect: the server re-attaches us to whatever we were doing
@@ -307,7 +308,7 @@ public class TascadeClient {
           applyModifierInfo(data);
           onAwaiting(data.optJSONObject("awaiting"));
           RunState.queueState = RunState.QueueState.NONE;
-          chat(new LiteralText("Reconnected to your match.").formatted(Formatting.GREEN));
+          chat(Colors.text("Reconnected to your match.", Colors.GOOD));
           MinecraftClient.getInstance().execute(this::showReconnected);
         } else if ("countdown".equals(mode)) {
           RunState.queueState = RunState.QueueState.COUNTDOWN;
@@ -346,8 +347,8 @@ public class TascadeClient {
         RunState.queueState = RunState.QueueState.COUNTDOWN;
         MatchSounds.matchFound();
         if (RunState.isSolo()) {
-          chat(new LiteralText("Match found against " + name
-                  + ". Your solo run will be abandoned when the match starts.").formatted(Formatting.YELLOW));
+          chat(Colors.text("Match found against " + name
+                  + ". Your solo run will be abandoned when the match starts.", Colors.HIGHLIGHT));
         }
         chatLeftMatchId = null;
         leftAwaiting = null;
@@ -498,7 +499,7 @@ public class TascadeClient {
       if (RunState.isSolo()) {
         awaitingRunRestore = false;
         applyModifierInfo((JSONObject) args[0]);
-        chat(new LiteralText("Reconnected to your run.").formatted(Formatting.GREEN));
+        chat(Colors.text("Reconnected to your run.", Colors.GOOD));
         MinecraftClient.getInstance().execute(this::showReconnected);
       } else if (!soloFinishUnanswered) {
         RunResume.Saved left = RunResume.saved();
@@ -542,7 +543,7 @@ public class TascadeClient {
       String text = data.optString("text", "");
       Text line;
       if (SERVER_NOTICE_UUID.equals(data.optString("uuid", null))) {
-        line = new LiteralText(text).formatted(Formatting.YELLOW);
+        line = Colors.text(text, Colors.HIGHLIGHT);
       } else {
         if (!TascadeConfig.opponentChat()) return;
         line = new LiteralText("<" + data.optString("username", "?") + "> " + text);
@@ -684,7 +685,7 @@ public class TascadeClient {
       String line = "kicked".equals(reason) ? "You were kicked from the room."
               : "banned".equals(reason) ? "You were banned from the room."
               : "closed".equals(reason) ? "The room was closed." : null;
-      MatchChat.post(() -> MatchChat.close(line != null ? new LiteralText(line).formatted(Formatting.YELLOW) : null));
+      MatchChat.post(() -> MatchChat.close(line != null ? Colors.text(line, Colors.HIGHLIGHT) : null));
       if (RunState.isRoom()) MinecraftClient.getInstance().execute(this::leaveRoomRaceWorld);
     });
 
@@ -695,7 +696,7 @@ public class TascadeClient {
       System.err.println("Room error: " + message);
       RoomState.error(message);
       RoomState.voted = RoomState.vote != null && RoomState.vote.yes.contains(playerUuid);
-      if (MinecraftClient.getInstance().world != null) chat(new LiteralText("" + message).formatted(Formatting.RED));
+      if (MinecraftClient.getInstance().world != null) chat(Colors.text("" + message, Colors.BAD));
     });
 
     socket.on(Events.PLAYER_JOINED, args -> roomNotice((JSONObject) args[0], " joined the room."));
@@ -757,8 +758,7 @@ public class TascadeClient {
       if (!RunState.isRoom() && !RoomState.inRoom()) return;
       String name = data.optString("username", "?");
       String time = rta >= 0 ? " in " + com.coatt.tascade.hud.RunLabels.time(rta) : "";
-      MatchChat.post(() -> MatchChat.receive(new LiteralText(name + " finished " + RunSummary.ordinal(Math.max(1, place)) + time + ".")
-              .formatted(Formatting.YELLOW)));
+      MatchChat.post(() -> MatchChat.receive(Colors.text(name + " finished " + RunSummary.ordinal(Math.max(1, place)) + time + ".", Colors.HIGHLIGHT)));
       if (RunState.isRoom()) MatchSounds.deadlineSet();
     });
 
@@ -772,7 +772,7 @@ public class TascadeClient {
       String name = data.optString("username", "?");
       String what = "forfeit".equals(reason) ? " gave up the race." : "kicked".equals(reason) ? " was taken out of the race."
               : "disconnected".equals(reason) ? " lost connection and is out of the race." : " left the race.";
-      MatchChat.post(() -> MatchChat.receive(new LiteralText(name + what).formatted(Formatting.YELLOW)));
+      MatchChat.post(() -> MatchChat.receive(Colors.text(name + what, Colors.HIGHLIGHT)));
     });
 
     socket.on(Events.ROOM_VOTE_OPENED, args -> {
@@ -849,7 +849,7 @@ public class TascadeClient {
   private void roomNotice(JSONObject data, String what) {
     if (!RoomState.inRoom() || isMe(data.optString("uuid", null))) return;
     String name = data.optString("username", "?");
-    MatchChat.post(() -> MatchChat.receive(new LiteralText(name + what).formatted(Formatting.YELLOW)));
+    MatchChat.post(() -> MatchChat.receive(Colors.text(name + what, Colors.HIGHLIGHT)));
   }
 
   private void onRoomRaceEnded(JSONObject data) {
@@ -874,7 +874,7 @@ public class TascadeClient {
     String line = "time".equals(reason) ? "Time's up: the race is over."
             : "all_done".equals(reason) ? "Everyone is done: the race is over."
             : "goal".equals(reason) ? "The race is over." : null;
-    if (line != null) MatchChat.post(() -> MatchChat.receive(new LiteralText(line).formatted(Formatting.YELLOW)));
+    if (line != null) MatchChat.post(() -> MatchChat.receive(Colors.text(line, Colors.HIGHLIGHT)));
 
     Map<String, Long> splits = RunRecorder.splitTimes();
     String seedType = RunState.seedType;
@@ -906,7 +906,7 @@ public class TascadeClient {
       System.out.println("The room let this player go while they were away.");
       RoomState.clear();
       RoomState.removedReason = "dropped";
-      MatchChat.post(() -> MatchChat.close(new LiteralText("You were away too long and left the room.").formatted(Formatting.YELLOW)));
+      MatchChat.post(() -> MatchChat.close(Colors.text("You were away too long and left the room.", Colors.HIGHLIGHT)));
     });
   }
 
@@ -949,7 +949,7 @@ public class TascadeClient {
         }
       }
     }
-    chat(new LiteralText("Reconnected to your room's race.").formatted(Formatting.GREEN));
+    chat(Colors.text("Reconnected to your room's race.", Colors.GOOD));
     MinecraftClient.getInstance().execute(this::showReconnected);
   }
 
@@ -1681,13 +1681,13 @@ public class TascadeClient {
     lostWarningSeconds = seconds;
     // the action bar lasts three seconds, refreshing every second keeps it up
     MinecraftClient.getInstance().inGameHud.setOverlayMessage(
-            new LiteralText("Reconnecting... " + seconds + "s").formatted(Formatting.RED), false);
+            Colors.text("Reconnecting... " + seconds + "s", Colors.BAD), false);
   }
 
   private void showReconnected() {
     lostWarningSeconds = -1;
     MinecraftClient mc = MinecraftClient.getInstance();
-    if (mc.world != null) mc.inGameHud.setOverlayMessage(new LiteralText("Reconnected").formatted(Formatting.GREEN), false);
+    if (mc.world != null) mc.inGameHud.setOverlayMessage(Colors.text("Reconnected", Colors.GOOD), false);
   }
 
   // anything the server restores arrives before the probe's answer, if not, the run is gone

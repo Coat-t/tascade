@@ -1,5 +1,6 @@
 package com.coatt.tascade.screen;
 
+import com.coatt.tascade.Colors;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.DrawableHelper;
@@ -11,9 +12,6 @@ public final class TableScroll {
     static final int BAR_GAP = 6;
     private static final int ROWS_PER_NOTCH = 3;
     private static final int MIN_THUMB_HEIGHT = 8;
-    private static final int TRACK_COLOR = 0x30FFFFFF;
-    private static final int THUMB_COLOR = 0x80FFFFFF;
-    private static final int THUMB_ACTIVE_COLOR = 0xC0FFFFFF;
 
     private int firstRow = 0;
 
@@ -30,6 +28,10 @@ public final class TableScroll {
         return firstRow;
     }
 
+    void show(int row, int shownRows) {
+        firstRow = Math.max(row - shownRows + 1, Math.min(firstRow, row));
+    }
+
     public void toTop() {
         firstRow = 0;
     }
@@ -43,11 +45,11 @@ public final class TableScroll {
         barTop = top;
         barBottom = bottom;
 
-        DrawableHelper.fill(matrices, barX, barTop, barX + BAR_WIDTH, barBottom, TRACK_COLOR);
+        DrawableHelper.fill(matrices, barX, barTop, barX + BAR_WIDTH, barBottom, Colors.SCROLL_TRACK);
         int thumbTop = thumbTop();
         boolean active = grabbedAt >= 0 || (onBar(mouseX, mouseY) && mouseY >= thumbTop && mouseY < thumbTop + thumbHeight());
         DrawableHelper.fill(matrices, barX, thumbTop, barX + BAR_WIDTH, thumbTop + thumbHeight(),
-                active ? THUMB_ACTIVE_COLOR : THUMB_COLOR);
+                active ? Colors.SCROLL_THUMB_ACTIVE : Colors.SCROLL_THUMB);
     }
 
     public boolean mouseScrolled(double amount) {

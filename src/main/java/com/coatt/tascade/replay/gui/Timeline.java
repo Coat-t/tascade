@@ -1,5 +1,6 @@
 package com.coatt.tascade.replay.gui;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.replay.play.ReplayPlayer;
 import net.minecraft.client.gui.DrawableHelper;
 import net.minecraft.client.util.math.MatrixStack;
@@ -12,16 +13,16 @@ public final class Timeline {
         for (ReplayPlayer.Band band : player.bands()) {
             int from = x + px(player, band.start, width);
             int to = x + px(player, band.end, width);
-            DrawableHelper.fill(matrices, from, y, Math.max(from + 1, to), y + height, 0xB0000000 | band.color);
+            DrawableHelper.fill(matrices, from, y, Math.max(from + 1, to), y + height, Colors.alpha(band.color, 0xB0));
         }
         int head = x + px(player, player.time(), width);
         DrawableHelper.fill(matrices, x, y, head, y + height, 0x40FFFFFF);
         for (ReplayPlayer.Marker marker : player.markers()) {
             int mx = x + px(player, marker.time, width);
             if (marker.major) {
-                DrawableHelper.fill(matrices, mx, y - 3, mx + 1, y + height + 3, 0xFF000000 | marker.color);
+                DrawableHelper.fill(matrices, mx, y - 3, mx + 1, y + height + 3, Colors.opaque(marker.color));
             } else {
-                DrawableHelper.fill(matrices, mx, y + height / 2, mx + 1, y + height, 0xFF000000 | marker.color);
+                DrawableHelper.fill(matrices, mx, y + height / 2, mx + 1, y + height, Colors.opaque(marker.color));
             }
         }
         DrawableHelper.fill(matrices, head - 1, y - 4, head + 1, y + height + 4, 0xFFFFFFFF);

@@ -1,5 +1,6 @@
 package com.coatt.tascade.hud;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.network.RoomState;
 import com.coatt.tascade.network.RunState;
 import com.coatt.tascade.network.UpdateCheck;
@@ -25,9 +26,9 @@ public final class TascadeTabList {
     private TascadeTabList() {}
 
     public static Text header() {
-        MutableText title = colored("Tascade v" + UpdateCheck.currentVersion(), QueueStatus.COLOR_ACCENT);
+        MutableText title = colored("Tascade v" + UpdateCheck.currentVersion(), Colors.ACCENT);
         MutableText mode = colored(RunState.isRanked() ? "Ranked mode" : RunState.isRoom() ? roomName() : "Solo mode",
-                QueueStatus.COLOR_TEXT);
+                Colors.TEXT);
         return padded(title, mode);
     }
 
@@ -37,12 +38,12 @@ public final class TascadeTabList {
     }
 
     public static Text footer() {
-        MutableText connection = colored("Connection: ", QueueStatus.COLOR_MUTED)
+        MutableText connection = colored("Connection: ", Colors.MUTED)
                 .append(colored(QueueStatus.connection(), QueueStatus.connectionColor()));
         String seedType = RunState.seedType;
         if (seedType == null || seedType.isEmpty()) return padded(connection);
-        MutableText seed = colored("Seed type: ", QueueStatus.COLOR_TEXT)
-                .append(colored(RunLabels.seedType(seedType), QueueStatus.COLOR_ACCENT).formatted(Formatting.BOLD));
+        MutableText seed = colored("Seed type: ", Colors.TEXT)
+                .append(colored(RunLabels.seedType(seedType), Colors.ACCENT).formatted(Formatting.BOLD));
         return padded(connection, seed);
     }
 

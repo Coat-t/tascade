@@ -1,5 +1,6 @@
 package com.coatt.tascade.screen;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.Main;
 import com.coatt.tascade.hud.RunLabels;
 import com.coatt.tascade.modifier.RunModifier;
@@ -28,7 +29,6 @@ public class ProfileScreen extends BackendScreen {
     private static final int TOP_PLAYS = 100;
     private static final int PLAYER_HEIGHT = 64;
     private static final int PLAYER_GAP = 10;
-    private static final int COLOR_GOOD = 0x55FF55;
 
     private final String uuid;
     private final String knownName;
@@ -48,7 +48,7 @@ public class ProfileScreen extends BackendScreen {
     @Override
     protected void init() {
         super.init();
-        this.addButton(new ButtonWidget(LEFT + BACK_WIDTH + BUTTON_GAP, buttonRowY(), 90, 20,
+        this.addButton(new ButtonWidget(EDGE + BACK_WIDTH + BUTTON_GAP, buttonRowY(), 90, 20,
                 new LiteralText("Match History"),
                 buttonWidget -> this.client.openScreen(new MatchHistoryScreen(this, uuid, uuid != null ? name() : null))));
     }
@@ -81,7 +81,7 @@ public class ProfileScreen extends BackendScreen {
     protected void renderData(MatrixStack matrices, JSONObject data, int mouseX, int mouseY) {
         JSONObject profile = data.optJSONObject("profile");
         if (profile == null) {
-            this.drawStringWithShadow(matrices, this.textRenderer, "No such player.", LEFT, TOP, QueueStatus.COLOR_MUTED);
+            this.drawStringWithShadow(matrices, this.textRenderer, "No such player.", LEFT, TOP, Colors.MUTED);
             return;
         }
 
@@ -93,15 +93,15 @@ public class ProfileScreen extends BackendScreen {
 
         y += 10;
         if (y + TextTable.ROW_HEIGHT > contentBottom()) return;
-        this.drawStringWithShadow(matrices, this.textRenderer, "Top plays", LEFT, y, QueueStatus.COLOR_ACCENT);
+        this.drawStringWithShadow(matrices, this.textRenderer, "Top plays", LEFT, y, Colors.ACCENT);
         y += TextTable.ROW_HEIGHT + 2;
         TextTable plays = topPlays(data.optJSONArray("plays"), shownPlays);
         playsTable = null;
         if (plays.isEmpty()) {
-            this.drawStringWithShadow(matrices, this.textRenderer, "No completed runs yet.", LEFT, y, QueueStatus.COLOR_MUTED);
+            this.drawStringWithShadow(matrices, this.textRenderer, "No completed runs yet.", LEFT, y, Colors.MUTED);
         } else {
             playsTable = plays;
-            plays.render(matrices, this.textRenderer, LEFT, y, this.width - 2 * LEFT, contentBottom(),
+            plays.stretch().render(matrices, this.textRenderer, LEFT, y, this.width - 2 * LEFT, contentBottom(),
                     mouseX, mouseY, true, scroll);
             RunModifier hovered = plays.hoveredModifier();
             if (hovered != null) this.renderTooltip(matrices, RunModifiersScreen.details(this.textRenderer, hovered), mouseX, mouseY);
@@ -130,12 +130,12 @@ public class ProfileScreen extends BackendScreen {
         table.column("");
         JSONObject ranks = data.optJSONObject("ranks");
 
-        table.row(cell("Performance", QueueStatus.COLOR_MUTED),
-                cell(RunLabels.pp(profile.optDouble("performancePoints", 0)), QueueStatus.COLOR_TEXT),
-                cell(rank(ranks, "pp"), QueueStatus.COLOR_MUTED));
-        table.row(cell("Elo", QueueStatus.COLOR_MUTED),
-                cell(String.valueOf(profile.optInt("elo")), QueueStatus.COLOR_TEXT),
-                cell(rank(ranks, "elo"), QueueStatus.COLOR_MUTED));
+        table.row(cell("Performance", Colors.MUTED),
+                cell(RunLabels.pp(profile.optDouble("performancePoints", 0)), Colors.TEXT),
+                cell(rank(ranks, "pp"), Colors.MUTED));
+        table.row(cell("Elo", Colors.MUTED),
+                cell(String.valueOf(profile.optInt("elo")), Colors.TEXT),
+                cell(rank(ranks, "elo"), Colors.MUTED));
 
         // older backends send no stats
         JSONObject stats = data.optJSONObject("stats");
@@ -145,26 +145,26 @@ public class ProfileScreen extends BackendScreen {
         int played = ranked != null ? ranked.optInt("played") : 0;
         if (played > 0) {
             int wins = ranked.optInt("wins");
-            table.row(cell("Ranked", QueueStatus.COLOR_MUTED),
-                    cell(wins + "W " + ranked.optInt("losses") + "L " + ranked.optInt("draws") + "D", QueueStatus.COLOR_TEXT),
-                    cell(Math.round(100.0 * wins / played) + "% won", QueueStatus.COLOR_MUTED));
+            table.row(cell("Ranked", Colors.MUTED),
+                    cell(wins + "W " + ranked.optInt("losses") + "L " + ranked.optInt("draws") + "D", Colors.TEXT),
+                    cell(Math.round(100.0 * wins / played) + "% won", Colors.MUTED));
         } else {
-            table.row(cell("Ranked", QueueStatus.COLOR_MUTED), cell("-", QueueStatus.COLOR_MUTED),
-                    cell("", QueueStatus.COLOR_MUTED));
+            table.row(cell("Ranked", Colors.MUTED), cell("-", Colors.MUTED),
+                    cell("", Colors.MUTED));
         }
 
         JSONObject solo = stats.optJSONObject("solo");
         int completed = solo != null ? solo.optInt("completed") : 0;
         int attempts = solo != null ? solo.optInt("played") : 0;
-        table.row(cell("Solo", QueueStatus.COLOR_MUTED),
-                cell(completed + " / " + attempts, QueueStatus.COLOR_TEXT),
-                cell("completed", QueueStatus.COLOR_MUTED));
+        table.row(cell("Solo", Colors.MUTED),
+                cell(completed + " / " + attempts, Colors.TEXT),
+                cell("completed", Colors.MUTED));
 
         boolean hasBest = !stats.isNull("bestRtaMs");
-        table.row(cell("Best time", QueueStatus.COLOR_MUTED),
+        table.row(cell("Best time", Colors.MUTED),
                 cell(hasBest ? RunLabels.time(stats.optLong("bestRtaMs")) : "-",
-                        hasBest ? QueueStatus.COLOR_TEXT : QueueStatus.COLOR_MUTED),
-                cell("", QueueStatus.COLOR_MUTED));
+                        hasBest ? Colors.TEXT : Colors.MUTED),
+                cell("", Colors.MUTED));
         return table;
     }
 
@@ -176,7 +176,7 @@ public class ProfileScreen extends BackendScreen {
     private static TextTable topPlays(JSONArray plays, List<JSONObject> shown) {
         shown.clear();
         TextTable table = new TextTable();
-        table.column("#").alignRight();
+        table.column("#").alignRight().tight();
         table.column("Mode");
         table.column("Modifiers").optional();
         table.column("Seed").optional();
@@ -192,14 +192,14 @@ public class ProfileScreen extends BackendScreen {
             String seedType = play.optString("seedType", "");
             shown.add(play);
             table.row(
-                    cell(String.valueOf(play.optInt("rank", i + 1)), QueueStatus.COLOR_MUTED),
-                    cell("ranked".equals(play.optString("mode")) ? "Ranked" : "Solo", QueueStatus.COLOR_TEXT),
+                    cell(String.valueOf(play.optInt("rank", i + 1)), Colors.MUTED),
+                    cell("ranked".equals(play.optString("mode")) ? "Ranked" : "Solo", Colors.TEXT),
                     TextTable.modifiers(RunModifiers.fromJson(play.optJSONArray("modifiers"))),
-                    cell(seedType.isEmpty() ? "" : RunLabels.seedType(seedType), QueueStatus.COLOR_MUTED),
-                    cell(play.isNull("rtaMs") ? "-" : RunLabels.time(play.optLong("rtaMs")), QueueStatus.COLOR_TEXT),
-                    cell(RunLabels.pp(play.optDouble("rawPP")), COLOR_GOOD),
-                    cell(RunLabels.pp(play.optDouble("weightedPP")), QueueStatus.COLOR_TEXT),
-                    cell(play.optInt("weightPercent") + "%", QueueStatus.COLOR_MUTED));
+                    cell(seedType.isEmpty() ? "" : RunLabels.seedType(seedType), Colors.MUTED),
+                    cell(play.isNull("rtaMs") ? "-" : RunLabels.time(play.optLong("rtaMs")), Colors.TEXT),
+                    cell(RunLabels.pp(play.optDouble("rawPP")), Colors.GOOD),
+                    cell(RunLabels.pp(play.optDouble("weightedPP")), Colors.TEXT),
+                    cell(play.optInt("weightPercent") + "%", Colors.MUTED));
         }
         return table;
     }

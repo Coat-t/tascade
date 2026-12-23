@@ -1,5 +1,6 @@
 package com.coatt.tascade.screen;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.network.ModCheck;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -43,7 +44,7 @@ public class IllegalModsScreen extends TascadeScreen {
     int y = this.height / 2 - 10 - 2 * LINE_HEIGHT;
     for (int i = 0; i < lines.size(); i++) {
       drawCenteredString(matrices, this.textRenderer, lines.get(i), this.width / 2, y + i * LINE_HEIGHT,
-              i == 0 ? QueueStatus.COLOR_TEXT : QueueStatus.COLOR_MUTED);
+              i == 0 ? Colors.TEXT : Colors.MUTED);
     }
     super.render(matrices, mouseX, mouseY, delta);
   }

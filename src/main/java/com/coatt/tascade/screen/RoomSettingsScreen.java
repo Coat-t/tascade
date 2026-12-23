@@ -1,5 +1,6 @@
 package com.coatt.tascade.screen;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.hud.RunLabels;
 import com.coatt.tascade.modifier.RunModifier;
 import com.coatt.tascade.modifier.RunModifiers;
@@ -29,6 +30,7 @@ public class RoomSettingsScreen extends TascadeScreen {
     private static final int LEFT = 14;
     private static final int TITLE_Y = 32;
     private static final int LIST_TOP = 48;
+    private static final int PANEL_PADDING = 6;
     private static final int ROW_HEIGHT = 24;
     private static final int COLUMN_GAP = 20;
     private static final int LABEL_GAP = 8;
@@ -289,14 +291,14 @@ public class RoomSettingsScreen extends TascadeScreen {
         labelWidth = 0;
         for (Row row : rows) labelWidth = Math.max(labelWidth, this.textRenderer.getWidth(row.label));
         labelWidth += LABEL_GAP;
-        int available = this.width - 2 * LEFT;
+        int available = this.width - 2 * (LEFT + PANEL_PADDING);
         int twoColumns = (available - COLUMN_GAP) / 2;
         columns = twoColumns >= labelWidth + MIN_CONTROL_WIDTH ? 2 : 1;
         columnWidth = Math.min(labelWidth + MAX_CONTROL_WIDTH, columns == 2 ? twoColumns : available);
         controlWidth = columnWidth - labelWidth;
         int totalWidth = columns * columnWidth + (columns - 1) * COLUMN_GAP;
         columnsLeft = (this.width - totalWidth) / 2;
-        listBottom = this.height - 20 - 10 - 8 - 12;
+        listBottom = this.height - 20 - 10 - PANEL_PADDING - 14;
         scroll = Math.max(0, Math.min(scroll, maxScroll()));
         placeRows();
     }
@@ -539,36 +541,38 @@ public class RoomSettingsScreen extends TascadeScreen {
     public void render(MatrixStack matrices, int mouseX, int mouseY, float delta) {
         this.renderBackground(matrices);
         renderTopBar(matrices);
-        drawCenteredText(matrices, this.textRenderer, this.title, this.width / 2, TITLE_Y, QueueStatus.COLOR_ACCENT);
+        drawCenteredText(matrices, this.textRenderer, this.title, this.width / 2, TITLE_Y, Colors.ACCENT);
 
+        int left = columnsLeft - PANEL_PADDING;
+        panel(matrices, left, LIST_TOP - PANEL_PADDING, this.width - left, listBottom + PANEL_PADDING, 1f);
         for (Row row : rows) {
             if (row.y < LIST_TOP || row.y + 20 > listBottom) continue;
             this.textRenderer.drawWithShadow(matrices, row.label, row.x, row.y + 6,
-                    editable ? QueueStatus.COLOR_TEXT : QueueStatus.COLOR_MUTED);
+                    editable ? Colors.TEXT : Colors.MUTED);
             if (row.control instanceof TextFieldWidget) row.control.render(matrices, mouseX, mouseY, delta);
             if (row.note != null) {
                 int noteX = row.control.x + row.control.getWidth() + 6;
                 int room = row.x + columnWidth - noteX;
                 if (this.textRenderer.getWidth(row.note) <= room) {
-                    this.textRenderer.drawWithShadow(matrices, row.note, noteX, row.y + 6, QueueStatus.COLOR_MUTED);
+                    this.textRenderer.drawWithShadow(matrices, row.note, noteX, row.y + 6, Colors.MUTED);
                 }
             }
         }
         int maxScroll = maxScroll();
         if (maxScroll > 0) {
-            int barX = this.width - LEFT + 4;
+            int barX = this.width - columnsLeft + PANEL_PADDING + 3;
             int track = listBottom - LIST_TOP;
             int thumb = Math.max(8, track * track / (track + maxScroll));
             int thumbTop = LIST_TOP + (track - thumb) * scroll / maxScroll;
-            fill(matrices, barX, LIST_TOP, barX + 2, listBottom, 0x30FFFFFF);
-            fill(matrices, barX, thumbTop, barX + 2, thumbTop + thumb, 0x80FFFFFF);
+            fill(matrices, barX, LIST_TOP, barX + 2, listBottom, Colors.SCROLL_TRACK);
+            fill(matrices, barX, thumbTop, barX + 2, thumbTop + thumb, Colors.SCROLL_THUMB);
         }
 
         if (error != null) {
-            drawCenteredString(matrices, this.textRenderer, error, this.width / 2, listBottom + 4, QueueStatus.COLOR_ERROR);
+            drawCenteredString(matrices, this.textRenderer, error, this.width / 2, listBottom + PANEL_PADDING + 3, Colors.BAD);
         } else if (!editable) {
             drawCenteredString(matrices, this.textRenderer, "Only the host and co-hosts can change these.",
-                    this.width / 2, listBottom + 4, QueueStatus.COLOR_MUTED);
+                    this.width / 2, listBottom + PANEL_PADDING + 3, Colors.MUTED);
         }
         super.render(matrices, mouseX, mouseY, delta);
     }
@@ -646,10 +650,10 @@ public class RoomSettingsScreen extends TascadeScreen {
         public void render(MatrixStack matrices, int mouseX, int mouseY, float delta) {
             this.renderBackground(matrices);
             renderTopBar(matrices);
-            drawCenteredText(matrices, this.textRenderer, this.title, this.width / 2, TITLE_Y, QueueStatus.COLOR_ACCENT);
+            drawCenteredText(matrices, this.textRenderer, this.title, this.width / 2, TITLE_Y, Colors.ACCENT);
             if (shown.isEmpty()) {
                 drawCenteredString(matrices, this.textRenderer, "Nobody is banned.", this.width / 2, LIST_TOP + 6,
-                        QueueStatus.COLOR_MUTED);
+                        Colors.MUTED);
             }
             int fits = fits();
             for (int i = first; i < shown.size() && i < first + fits; i++) {
@@ -659,11 +663,11 @@ public class RoomSettingsScreen extends TascadeScreen {
                 int nameWidth = listWidth - UNBAN_WIDTH - FACE_SIZE - 12;
                 String name = this.textRenderer.getWidth(banned.username) <= nameWidth ? banned.username
                         : this.textRenderer.trimToWidth(banned.username, nameWidth - this.textRenderer.getWidth("...")) + "...";
-                this.textRenderer.drawWithShadow(matrices, name, listLeft + FACE_SIZE + 4, y + 6, QueueStatus.COLOR_TEXT);
+                this.textRenderer.drawWithShadow(matrices, name, listLeft + FACE_SIZE + 4, y + 6, Colors.TEXT);
             }
             if (shown.size() > first + fits) {
                 drawCenteredString(matrices, this.textRenderer, "+" + (shown.size() - first - fits) + " more (scroll)",
-                        this.width / 2, LIST_TOP + fits * ROW, QueueStatus.COLOR_MUTED);
+                        this.width / 2, LIST_TOP + fits * ROW, Colors.MUTED);
             }
             super.render(matrices, mouseX, mouseY, delta);
         }

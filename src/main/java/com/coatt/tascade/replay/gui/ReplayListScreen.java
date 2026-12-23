@@ -1,10 +1,10 @@
 package com.coatt.tascade.replay.gui;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.hud.RunLabels;
 import com.coatt.tascade.network.RoomState;
 import com.coatt.tascade.replay.ReplayStorage;
 import com.coatt.tascade.replay.play.ReplayPlayer;
-import com.coatt.tascade.screen.QueueStatus;
 import com.coatt.tascade.screen.TableScroll;
 import com.coatt.tascade.screen.TascadeScreen;
 import com.coatt.tascade.screen.TextTable;
@@ -25,10 +25,11 @@ import static com.coatt.tascade.screen.TextTable.cell;
 
 public final class ReplayListScreen extends TascadeScreen {
     private static final int LEFT = 14;
-    private static final int TOP = 36;
+    private static final int PANEL_TOP = 28;
+    private static final int PADDING = 6;
+    private static final int TOP = PANEL_TOP + PADDING + 1;
     private static final int BUTTON_WIDTH = 80;
     private static final int GAP = 6;
-    private static final int SELECTED_COLOR = 0x40FFFFFF;
 
     private final Screen parent;
     private final TableScroll scroll = new TableScroll();
@@ -105,11 +106,14 @@ public final class ReplayListScreen extends TascadeScreen {
     @Override
     public void render(MatrixStack matrices, int mouseX, int mouseY, float delta) {
         this.renderBackground(matrices);
-        this.drawStringWithShadow(matrices, this.textRenderer, "Replays", LEFT, 14, QueueStatus.COLOR_ACCENT);
+        this.drawStringWithShadow(matrices, this.textRenderer, "Replays", LEFT, 12, Colors.ACCENT);
+        int bottom = this.height - 30 - GAP;
+        int left = LEFT + PADDING;
+        panel(matrices, LEFT, PANEL_TOP, this.width - LEFT, bottom, 1f);
 
         if (entries.isEmpty()) {
             this.drawStringWithShadow(matrices, this.textRenderer,
-                    "No replays yet. Tascade records your runs as you play them.", LEFT, TOP, QueueStatus.COLOR_MUTED);
+                    "No replays yet. Tascade records your runs as you play them.", left, TOP, Colors.MUTED);
         } else {
             table = new TextTable();
             table.column("When");
@@ -120,17 +124,14 @@ public final class ReplayListScreen extends TascadeScreen {
             table.column("Length").alignRight().optional();
             table.column("Size").alignRight().optional();
             for (ReplayStorage.Entry entry : entries) table.row(row(entry));
-            table.render(matrices, this.textRenderer, LEFT, TOP, this.width - 2 * LEFT, this.height - 38, mouseX, mouseY, true, scroll);
-            if (selected >= table.firstShownRow() && selected < table.firstShownRow() + table.shownRows()) {
-                int y = table.rowY(selected);
-                fill(matrices, LEFT - 2, y - 2, this.width - LEFT + 2, y + TextTable.ROW_HEIGHT - 2, SELECTED_COLOR);
-            }
+            table.mark(selected);
+            table.stretch().render(matrices, this.textRenderer, left, TOP, this.width - 2 * left, bottom - PADDING + 2, mouseX, mouseY, true, scroll);
         }
         String note = watchBlocked();
         watchButton.active = selected >= 0 && selected < entries.size() && note == null;
         if (note != null) {
             this.drawStringWithShadow(matrices, this.textRenderer, note,
-                    this.width - LEFT - this.textRenderer.getWidth(note), 14, QueueStatus.COLOR_MUTED);
+                    this.width - LEFT - this.textRenderer.getWidth(note), 12, Colors.MUTED);
         }
         super.render(matrices, mouseX, mouseY, delta);
     }
@@ -148,26 +149,26 @@ public final class ReplayListScreen extends TascadeScreen {
         String length = meta.has("durationMs") ? RunLabels.time(meta.optLong("durationMs")) : "";
         String size = String.format("%.1f MB", entry.sizeBytes / (1024.0 * 1024.0));
         return new TextTable.Cell[] {
-                cell(when, QueueStatus.COLOR_MUTED),
-                cell(mode, QueueStatus.COLOR_TEXT),
+                cell(when, Colors.MUTED),
+                cell(mode, Colors.TEXT),
                 cell(result, resultColor),
-                cell(seed, QueueStatus.COLOR_MUTED),
-                cell(time, QueueStatus.COLOR_TEXT),
-                cell(length, QueueStatus.COLOR_MUTED),
-                cell(size, QueueStatus.COLOR_MUTED)};
+                cell(seed, Colors.MUTED),
+                cell(time, Colors.TEXT),
+                cell(length, Colors.MUTED),
+                cell(size, Colors.MUTED)};
     }
 
     private static int resultColor(String outcome, boolean complete) {
-        if (!complete) return QueueStatus.COLOR_ERROR;
+        if (!complete) return Colors.BAD;
         switch (outcome) {
             case "COMPLETED":
             case "VICTORY":
             case "FINISHED":
-                return 0x7CE36B;
+                return Colors.GOOD;
             case "DEFEAT":
-                return QueueStatus.COLOR_ERROR;
+                return Colors.BAD;
             default:
-                return QueueStatus.COLOR_MUTED;
+                return Colors.MUTED;
         }
     }
 

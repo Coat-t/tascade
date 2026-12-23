@@ -1,5 +1,6 @@
 package com.coatt.tascade.screen;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.hud.HudScale;
 import com.coatt.tascade.hud.RunLabels;
 import com.coatt.tascade.network.RoomState;
@@ -28,15 +29,11 @@ public class PlayScreen extends TascadeScreen {
     private static final int PANEL_GAP = 12;
     private static final int PANELS = 3;
     private static final int PANEL_PADDING = 10;
-    private static final int PANEL_BACKGROUND = 0x90000000;
     private static final int CONTENT_TOP = 32;
 
     private static final int RECENT_MATCHES = 5;
     private static final int RESULT_SIZE = 14;
     private static final int RESULT_GAP = 3;
-    private static final int COLOR_WIN = 0xFF3C9A3C;
-    private static final int COLOR_LOSS = 0xFFB33A3A;
-    private static final int COLOR_DRAW = 0xFF6E6E6E;
 
     // delay so a misclick can still be cancelled
     private static final long SOLO_COUNTDOWN_MS = 3_000;
@@ -243,22 +240,22 @@ public class PlayScreen extends TascadeScreen {
     private void renderSoloPanel(MatrixStack matrices) {
         int center = panel(matrices, soloLeft, "Solo mode");
         int y = panelTop + CONTENT_TOP;
-        drawSmallCentered(matrices, "Personal Best", center, y, QueueStatus.COLOR_MUTED);
+        drawSmallCentered(matrices, "Personal Best", center, y, Colors.MUTED);
         y += 12;
 
         JSONObject data = profile.data();
         JSONObject stats = data != null ? data.optJSONObject("stats") : null;
         if (stats != null && !stats.isNull("bestRtaMs")) {
-            drawCentered(matrices, RunLabels.time(stats.optLong("bestRtaMs")), center, y, QueueStatus.COLOR_TEXT);
+            drawCentered(matrices, RunLabels.time(stats.optLong("bestRtaMs")), center, y, Colors.TEXT);
         } else if (data == null && profile.failure() == null) {
-            drawCentered(matrices, "Loading...", center, y, QueueStatus.COLOR_MUTED);
+            drawCentered(matrices, "Loading...", center, y, Colors.MUTED);
         } else {
-            drawCentered(matrices, "-", center, y, QueueStatus.COLOR_MUTED);
+            drawCentered(matrices, "-", center, y, Colors.MUTED);
         }
         if (soloCountdownStartMs >= 0) {
             long left = SOLO_COUNTDOWN_MS - (System.currentTimeMillis() - soloCountdownStartMs);
             long seconds = Math.max(1, (left + 999) / 1000);
-            drawCentered(matrices, "Starting in " + seconds + "...", center, buttonY - 14, QueueStatus.COLOR_TEXT);
+            drawCentered(matrices, "Starting in " + seconds + "...", center, buttonY - 14, Colors.TEXT);
         }
     }
 
@@ -266,20 +263,20 @@ public class PlayScreen extends TascadeScreen {
         int center = panel(matrices, rankedLeft, "Ranked mode");
         int y = panelTop + CONTENT_TOP;
         String queue = queueSize < 0 ? "..." : queueSize + (queueSize == 1 ? " player" : " players") + " in queue";
-        drawCentered(matrices, queue, center, y, QueueStatus.COLOR_TEXT);
+        drawCentered(matrices, queue, center, y, Colors.TEXT);
         y += 18;
-        drawSmallCentered(matrices, "Match history", center, y, QueueStatus.COLOR_MUTED);
+        drawSmallCentered(matrices, "Match history", center, y, Colors.MUTED);
         y += 11;
 
         JSONObject data = history.data();
         if (data == null) {
             String note = history.failure() == null ? "Loading..." : "-";
-            drawCentered(matrices, note, center, y + 3, QueueStatus.COLOR_MUTED);
+            drawCentered(matrices, note, center, y + 3, Colors.MUTED);
             return;
         }
         List<JSONObject> recent = recentResults(data.optJSONArray("entries"));
         if (recent.isEmpty()) {
-            drawCentered(matrices, "No matches yet", center, y + 3, QueueStatus.COLOR_MUTED);
+            drawCentered(matrices, "No matches yet", center, y + 3, Colors.MUTED);
             return;
         }
         int rowWidth = recent.size() * RESULT_SIZE + (recent.size() - 1) * RESULT_GAP;
@@ -295,11 +292,11 @@ public class PlayScreen extends TascadeScreen {
         int y = panelTop + CONTENT_TOP;
         RoomState.Room room = RoomState.room();
         if (room != null) {
-            drawCentered(matrices, trimTo(room.settings.name, panelWidth - 2 * PANEL_PADDING), center, y, QueueStatus.COLOR_TEXT);
+            drawCentered(matrices, trimTo(room.settings.name, panelWidth - 2 * PANEL_PADDING), center, y, Colors.TEXT);
             y += 12;
             int players = room.members.size();
             drawSmallCentered(matrices, RoomState.shownCode(room.code) + " · " + players + (players == 1 ? " player" : " players"),
-                    center, y, QueueStatus.COLOR_MUTED);
+                    center, y, Colors.MUTED);
             return;
         }
         String error = RoomState.lastError;
@@ -307,13 +304,13 @@ public class PlayScreen extends TascadeScreen {
             for (StringRenderable line : this.textRenderer.wrapLines(new LiteralText(error), panelWidth - 2 * PANEL_PADDING)) {
                 if (y > panelTop + PANEL_HEIGHT - PANEL_PADDING - 44 - 9) break;
                 this.textRenderer.drawWithShadow(matrices, line, center - this.textRenderer.getWidth(line) / 2f, y,
-                        QueueStatus.COLOR_ERROR);
+                        Colors.BAD);
                 y += 10;
             }
             return;
         }
-        drawSmallCentered(matrices, "Private races", center, y, QueueStatus.COLOR_MUTED);
-        drawSmallCentered(matrices, "with friends", center, y + 10, QueueStatus.COLOR_MUTED);
+        drawSmallCentered(matrices, "Private races", center, y, Colors.MUTED);
+        drawSmallCentered(matrices, "with friends", center, y + 10, Colors.MUTED);
     }
 
     private static List<JSONObject> recentResults(JSONArray entries) {
@@ -331,23 +328,23 @@ public class PlayScreen extends TascadeScreen {
         int color;
         if ("DRAW".equals(match.optString("result"))) {
             letter = "D";
-            color = COLOR_DRAW;
+            color = Colors.MUTED;
         } else if (match.optBoolean("isWinner")) {
             letter = "W";
-            color = COLOR_WIN;
+            color = Colors.GOOD;
         } else {
             letter = "L";
-            color = COLOR_LOSS;
+            color = Colors.BAD;
         }
-        fill(matrices, x, y, x + RESULT_SIZE, y + RESULT_SIZE, color);
+        fill(matrices, x, y, x + RESULT_SIZE, y + RESULT_SIZE, Colors.opaque(color));
         int letterX = x + (RESULT_SIZE - this.textRenderer.getWidth(letter) + 1) / 2;
-        this.textRenderer.drawWithShadow(matrices, letter, letterX, y + 3, QueueStatus.COLOR_TEXT);
+        this.textRenderer.draw(matrices, letter, letterX, y + 3, Colors.ON_COLOR);
     }
 
     private int panel(MatrixStack matrices, int left, String title) {
-        fill(matrices, left, panelTop, left + panelWidth, panelTop + PANEL_HEIGHT, PANEL_BACKGROUND);
+        fill(matrices, left, panelTop, left + panelWidth, panelTop + PANEL_HEIGHT, Colors.PANEL);
         int center = left + panelWidth / 2;
-        drawCentered(matrices, title, center, panelTop + PANEL_PADDING, QueueStatus.COLOR_ACCENT);
+        drawCentered(matrices, title, center, panelTop + PANEL_PADDING, Colors.ACCENT);
         return center;
     }
 

@@ -1,5 +1,6 @@
 package com.coatt.tascade.screen;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.TascadeConfig;
 import com.coatt.tascade.chat.MatchChatDock;
 import com.coatt.tascade.chat.MatchChatOverlay;
@@ -21,7 +22,6 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.LiteralText;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.StringRenderable;
-import net.minecraft.util.Formatting;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -42,8 +42,6 @@ public class RoomLobbyScreen extends TascadeScreen implements MatchChatDock {
     private static final int MIN_NAME_WIDTH = 50;
     private static final String[] STATUSES = {"Ready", "Unready", "Racing", "Finished", "Gave up", "Offline", "Waiting"};
     private static final int PANEL_PADDING = 4;
-    private static final int PANEL_BACKGROUND = 0x90000000;
-    private static final int HOVER_COLOR = 0x30FFFFFF;
     private static final int MIN_CHAT_HEIGHT = 48;
     private static final int MIN_INFO_WIDTH = 170;
     private static final int MAX_INFO_WIDTH = 230;
@@ -52,10 +50,6 @@ public class RoomLobbyScreen extends TascadeScreen implements MatchChatDock {
     private static final long ERROR_SHOWN_MS = 8_000;
     private static final long COPIED_SHOWN_MS = 2_000;
 
-    static final int COLOR_HOST = 0xFFAA00;
-    static final int COLOR_GOOD = 0x55FF55;
-    static final int COLOR_RACING = 0xFFFF55;
-    static final int COLOR_BAD = 0xFF5555;
 
     private final Screen parent;
 
@@ -323,18 +317,18 @@ public class RoomLobbyScreen extends TascadeScreen implements MatchChatDock {
         int y = TOP;
         boolean copied = System.currentTimeMillis() - copiedAtMs < COPIED_SHOWN_MS;
         copyButton.setMessage(new LiteralText(copied ? "Copied!" : "Copy Code"));
-        this.textRenderer.drawWithShadow(matrices, trim(room.settings.name, infoWidth), infoX, y - 1, QueueStatus.COLOR_ACCENT);
+        this.textRenderer.drawWithShadow(matrices, trim(room.settings.name, infoWidth), infoX, y - 1, Colors.ACCENT);
         y += 10;
         matrices.push();
         matrices.scale(2f, 2f, 1f);
-        this.textRenderer.drawWithShadow(matrices, RoomState.shownCode(room.code), infoX / 2f, (y + 2) / 2f, QueueStatus.COLOR_TEXT);
+        this.textRenderer.drawWithShadow(matrices, RoomState.shownCode(room.code), infoX / 2f, (y + 2) / 2f, Colors.TEXT);
         matrices.pop();
         y += 24;
 
         y = line(matrices, status(room), y, statusColor(room));
         String error = RoomState.lastError;
         if (error != null && System.currentTimeMillis() - RoomState.lastErrorAtMs < ERROR_SHOWN_MS) {
-            y = line(matrices, error, y, QueueStatus.COLOR_ERROR);
+            y = line(matrices, error, y, Colors.BAD);
         }
 
         int small = smallLineHeight();
@@ -346,21 +340,21 @@ public class RoomLobbyScreen extends TascadeScreen implements MatchChatDock {
         if (resultLines > 0 && detailsBottom - y - 4 >= 2 * small) {
             int shown = Math.min(resultLines, (detailsBottom - y - 4) / small);
             y += 4;
-            drawSmall(matrices, "Last race", infoX, y, QueueStatus.COLOR_ACCENT);
+            drawSmall(matrices, "Last race", infoX, y, Colors.ACCENT);
             y += small;
             for (int i = 0; i < shown - 1; i++) {
                 RoomState.Standing standing = results.get(i);
                 String place = standing.place != null ? standing.place + "." : "-";
                 String time = standing.rtaMs != null ? RunLabels.time(standing.rtaMs) : "DNF";
                 drawSmall(matrices, trim(place + " " + standing.username + "  " + time, smallWidth), infoX, y,
-                        standing.place != null && standing.place == 1 ? COLOR_HOST : QueueStatus.COLOR_TEXT);
+                        standing.place != null && standing.place == 1 ? Colors.HIGHLIGHT : Colors.TEXT);
                 y += small;
             }
         }
         int rulesShown = Math.max(0, Math.min(rules.size(), (detailsBottom - y - 4) / small));
         y += 4;
         for (int i = 0; i < rulesShown; i++) {
-            drawSmall(matrices, trim(rules.get(i), smallWidth), infoX, y, QueueStatus.COLOR_MUTED);
+            drawSmall(matrices, trim(rules.get(i), smallWidth), infoX, y, Colors.MUTED);
             y += small;
         }
         return y;
@@ -378,14 +372,14 @@ public class RoomLobbyScreen extends TascadeScreen implements MatchChatDock {
             return "Race in progress - " + racing + " racing";
         }
         if (room.settings.readyCheck) {
-            return "Waiting for everyone to be ready (" + readyCount(room) + "/" + room.members.size() + ")";
+            return "Waiting for players (" + readyCount(room) + "/" + room.members.size() + " ready)";
         }
         return room.amPrivileged() ? "Start the race when everyone's here" : "Waiting for the host to start";
     }
 
     private static int statusColor(RoomState.Room room) {
-        if (RoomState.lobbyCountdown >= 0 || RoomState.PHASE_COUNTDOWN.equals(room.phase)) return COLOR_GOOD;
-        return room.racing() ? COLOR_RACING : QueueStatus.COLOR_TEXT;
+        if (RoomState.lobbyCountdown >= 0 || RoomState.PHASE_COUNTDOWN.equals(room.phase)) return Colors.GOOD;
+        return Colors.TEXT;
     }
 
     static List<String> rulesSummary(RoomState.Settings settings) {
@@ -435,9 +429,9 @@ public class RoomLobbyScreen extends TascadeScreen implements MatchChatDock {
     private List<StringRenderable> renderMembers(MatrixStack matrices, RoomState.Room room, int mouseX, int mouseY) {
         int left = membersX;
         int right = membersX + membersWidth;
-        fill(matrices, left, TOP, right, contentBottom, PANEL_BACKGROUND);
+        fill(matrices, left, TOP, right, contentBottom, Colors.PANEL);
         String heading = "Players (" + room.members.size() + "/" + room.settings.maxPlayers + ")";
-        this.textRenderer.drawWithShadow(matrices, heading, left + PANEL_PADDING, TOP + PANEL_PADDING, QueueStatus.COLOR_ACCENT);
+        this.textRenderer.drawWithShadow(matrices, heading, left + PANEL_PADDING, TOP + PANEL_PADDING, Colors.ACCENT);
 
         int listTop = listTop();
         int shownRows = shownRows();
@@ -450,8 +444,8 @@ public class RoomLobbyScreen extends TascadeScreen implements MatchChatDock {
             int track = shownRows * ROW_HEIGHT;
             int thumb = Math.max(8, track * shownRows / members.size());
             int thumbTop = listTop + (track - thumb) * memberScroll / (members.size() - shownRows);
-            fill(matrices, barX, listTop, barX + 2, listTop + track, 0x30FFFFFF);
-            fill(matrices, barX, thumbTop, barX + 2, thumbTop + thumb, 0x80FFFFFF);
+            fill(matrices, barX, listTop, barX + 2, listTop + track, Colors.SCROLL_TRACK);
+            fill(matrices, barX, thumbTop, barX + 2, thumbTop + thumb, Colors.SCROLL_THUMB);
         }
 
         boolean privileged = room.amPrivileged();
@@ -465,7 +459,7 @@ public class RoomLobbyScreen extends TascadeScreen implements MatchChatDock {
             boolean mine = member.uuid.equals(me);
             boolean hovered = mouseX >= left && mouseX < rowRight && mouseY >= y - 2 && mouseY < y + ROW_HEIGHT - 2;
             if (hovered && privileged && !mine) {
-                fill(matrices, left + 2, y - 2, rowRight + 2, y + ROW_HEIGHT - 2, HOVER_COLOR);
+                fill(matrices, left + 2, y - 2, rowRight + 2, y + ROW_HEIGHT - 2, Colors.HOVER);
                 tooltip = lines("Click to manage " + member.username);
             }
 
@@ -489,11 +483,11 @@ public class RoomLobbyScreen extends TascadeScreen implements MatchChatDock {
             String badge = member.owner ? "Host" : member.coHost ? "Co-host" : null;
             int badgeWidth = badge != null ? Math.round(this.textRenderer.getWidth(badge) * scale) + 4 : 0;
             String name = trim(member.username, Math.max(10, x - nameX - badgeWidth));
-            int nameColor = !member.connected ? QueueStatus.COLOR_MUTED : mine ? QueueStatus.COLOR_ACCENT : QueueStatus.COLOR_TEXT;
+            int nameColor = !member.connected ? Colors.MUTED : mine ? Colors.ACCENT : Colors.TEXT;
             this.textRenderer.drawWithShadow(matrices, name, nameX, y, nameColor);
             if (badge != null) {
                 drawSmall(matrices, badge, nameX + this.textRenderer.getWidth(name) + 4, y + 1,
-                        member.owner ? COLOR_HOST : QueueStatus.COLOR_ACCENT);
+                        member.owner ? Colors.HIGHLIGHT : Colors.ACCENT);
             }
         }
         return tooltip;
@@ -510,12 +504,12 @@ public class RoomLobbyScreen extends TascadeScreen implements MatchChatDock {
     }
 
     private static int memberStatusColor(RoomState.Member member) {
-        if (RoomState.STATUS_FINISHED.equals(member.status)) return COLOR_GOOD;
-        if (RoomState.STATUS_DNF.equals(member.status)) return COLOR_BAD;
-        if (!member.connected) return QueueStatus.COLOR_MUTED;
-        if (RoomState.STATUS_RACING.equals(member.status)) return COLOR_RACING;
-        if (member.ready) return COLOR_GOOD;
-        return QueueStatus.COLOR_MUTED;
+        if (RoomState.STATUS_FINISHED.equals(member.status)) return Colors.GOOD;
+        if (RoomState.STATUS_DNF.equals(member.status)) return Colors.BAD;
+        if (!member.connected) return Colors.MUTED;
+        if (RoomState.STATUS_RACING.equals(member.status)) return Colors.TEXT;
+        if (member.ready) return Colors.GOOD;
+        return Colors.MUTED;
     }
 
     private int statusColumnWidth(RoomState.Room room) {
@@ -563,7 +557,7 @@ public class RoomLobbyScreen extends TascadeScreen implements MatchChatDock {
                 this.itemRenderer.renderInGui(modifier.icon(), 0, 0);
                 RenderSystem.popMatrix();
             } else {
-                drawSmall(matrices, "?", x + 2, y + 1, QueueStatus.COLOR_MUTED);
+                drawSmall(matrices, "?", x + 2, y + 1, Colors.MUTED);
             }
             if (mouseX >= x && mouseX < x + MOD_ICON_SIZE && mouseY >= iconY && mouseY < iconY + MOD_ICON_SIZE) {
                 tooltip = modifierTooltip(modifier, ids.get(i));
@@ -574,13 +568,13 @@ public class RoomLobbyScreen extends TascadeScreen implements MatchChatDock {
         int hidden = ids.size() - shown;
         if (hidden > 0) {
             String plus = "+" + hidden;
-            this.textRenderer.drawWithShadow(matrices, plus, x, y, QueueStatus.COLOR_MUTED);
+            this.textRenderer.drawWithShadow(matrices, plus, x, y, Colors.MUTED);
             if (mouseX >= x && mouseX < x + this.textRenderer.getWidth(plus) && mouseY >= y - 1 && mouseY < y + 9) {
                 List<StringRenderable> lines = new ArrayList<>();
                 for (String id : ids.subList(shown, ids.size())) {
                     RunModifier modifier = RunModifiers.byId(id);
                     MutableText line = new LiteralText(modifier != null ? modifier.name : id);
-                    if (RunModifiersScreen.forcedIn(rules, id)) line.append(new LiteralText(" (forced)").formatted(Formatting.GOLD));
+                    if (RunModifiersScreen.forcedIn(rules, id)) line.append(Colors.text(" (forced)", Colors.HIGHLIGHT));
                     lines.add(line);
                 }
                 tooltip = lines;
@@ -596,7 +590,7 @@ public class RoomLobbyScreen extends TascadeScreen implements MatchChatDock {
             return lines;
         }
         lines.add(new LiteralText(modifier.name));
-        lines.add(new LiteralText(modifier.description).formatted(Formatting.GRAY));
+        lines.add(Colors.text(modifier.description, Colors.MUTED));
         return lines;
     }
 
@@ -666,14 +660,5 @@ public class RoomLobbyScreen extends TascadeScreen implements MatchChatDock {
     private String trim(String text, int width) {
         if (this.textRenderer.getWidth(text) <= width) return text;
         return this.textRenderer.trimToWidth(text, Math.max(0, width - this.textRenderer.getWidth("..."))) + "...";
-    }
-
-    private void drawSmall(MatrixStack matrices, String text, int x, int y, int color) {
-        float scale = HudScale.oneStepSmaller(this.client);
-        matrices.push();
-        matrices.translate(HudScale.snapToScreenPixel(this.client, x), HudScale.snapToScreenPixel(this.client, y), 0);
-        matrices.scale(scale, scale, 1f);
-        this.textRenderer.drawWithShadow(matrices, text, 0, 0, color);
-        matrices.pop();
     }
 }

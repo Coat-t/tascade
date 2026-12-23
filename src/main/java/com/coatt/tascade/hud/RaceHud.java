@@ -1,5 +1,6 @@
 package com.coatt.tascade.hud;
 
+import com.coatt.tascade.Colors;
 import com.coatt.tascade.TascadeConfig;
 import com.coatt.tascade.integration.RunGoals;
 import com.coatt.tascade.finish.RunFinish;
@@ -10,7 +11,6 @@ import com.coatt.tascade.modifier.RunModifiers;
 import com.coatt.tascade.network.RoomState;
 import com.coatt.tascade.network.RunState;
 import com.coatt.tascade.network.TascadeClient;
-import com.coatt.tascade.screen.QueueStatus;
 import com.coatt.tascade.screen.RunModifiersScreen;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.fabricmc.api.EnvType;
@@ -48,10 +48,8 @@ public final class RaceHud {
     private static final int BOX_HEIGHT = PADDING * 2 + LINE_HEIGHT * 2;
     private static final int BOX_GAP = 2;
     private static final int MIN_BOX_WIDTH = 110;
-    private static final int BACKGROUND = 0x90000000;
-    private static final int TINT_SELF = 0x407FFFD4;
-    private static final int TINT_OPPONENT = 0x40FF3030;
-    private static final int COLOR_DEADLINE = 0xFF5555;
+    private static final int TINT_SELF = Colors.alpha(Colors.ACCENT, 0x40);
+    private static final int TINT_OPPONENT = Colors.alpha(Colors.BAD, 0x40);
     private static final int ICONS_ABOVE = 3;
     private static final float SLIDE_SPEED = 20f;
 
@@ -151,22 +149,22 @@ public final class RaceHud {
         String mode = RunState.isRanked() ? "Ranked" : RunState.isRoom() ? roomName(textRenderer, width) : "Solo";
         if (RunState.cheats) mode += " · Cheats";
         else if (RunState.isSolo() && RunState.ppMultiplier != 1) mode += " · " + RunModifier.format(RunState.ppMultiplier) + " pp";
-        textRenderer.drawWithShadow(matrices, mode, right - textRenderer.getWidth(mode), top, QueueStatus.COLOR_ACCENT);
+        textRenderer.drawWithShadow(matrices, mode, right - textRenderer.getWidth(mode), top, Colors.ACCENT);
         int lineY = top + LINE_HEIGHT;
         if (RunState.isRanked() && (RunState.pace != 1 || RunState.opponentPace != 1)) {
             String pace = "Pace " + RunModifier.format(RunState.pace) + " · them " + RunModifier.format(RunState.opponentPace);
-            textRenderer.drawWithShadow(matrices, pace, right - textRenderer.getWidth(pace), lineY, QueueStatus.COLOR_MUTED);
+            textRenderer.drawWithShadow(matrices, pace, right - textRenderer.getWidth(pace), lineY, Colors.MUTED);
             lineY += LINE_HEIGHT;
         }
         String deadline = RunState.isRoom() ? roomTimeLabel() : deadlineLabel();
         if (deadline != null) {
-            int color = RunState.awaitingIsMine ? QueueStatus.COLOR_TEXT : COLOR_DEADLINE;
+            int color = RunState.awaitingIsMine ? Colors.TEXT : Colors.BAD;
             textRenderer.drawWithShadow(matrices, deadline, right - textRenderer.getWidth(deadline), lineY, color);
             lineY += LINE_HEIGHT;
         }
         String vote = RunState.isRoom() ? roomVoteLabel() : null;
         if (vote != null) {
-            textRenderer.drawWithShadow(matrices, vote, right - textRenderer.getWidth(vote), lineY, QueueStatus.COLOR_ACCENT);
+            textRenderer.drawWithShadow(matrices, vote, right - textRenderer.getWidth(vote), lineY, Colors.ACCENT);
             lineY += LINE_HEIGHT;
         }
         int boxesTop = lineY + 2;
@@ -186,10 +184,10 @@ public final class RaceHud {
 
         if (hiddenRacers > 0) {
             int barTop = boxesTop + order.size() * (BOX_HEIGHT + BOX_GAP);
-            DrawableHelper.fill(matrices, left, barTop, right, barTop + MORE_HEIGHT, BACKGROUND);
+            DrawableHelper.fill(matrices, left, barTop, right, barTop + MORE_HEIGHT, Colors.HUD_PANEL);
             String more = "+" + hiddenRacers + (hiddenRacers == 1 ? " player" : " players");
             textRenderer.drawWithShadow(matrices, more, left + (width - textRenderer.getWidth(more)) / 2f,
-                    barTop + (MORE_HEIGHT - 8) / 2f, QueueStatus.COLOR_MUTED);
+                    barTop + (MORE_HEIGHT - 8) / 2f, Colors.MUTED);
         }
 
         RenderSystem.enableDepthTest();
@@ -233,7 +231,7 @@ public final class RaceHud {
 
     private static void drawBox(MinecraftClient client, MatrixStack matrices, Racer racer, int rank,
                                 boolean showRank, int left, int right, int y) {
-        DrawableHelper.fill(matrices, left, y, right, y + BOX_HEIGHT, BACKGROUND);
+        DrawableHelper.fill(matrices, left, y, right, y + BOX_HEIGHT, Colors.HUD_PANEL);
         DrawableHelper.fill(matrices, left, y, right, y + BOX_HEIGHT, racer.self ? TINT_SELF : TINT_OPPONENT);
 
         int faceX = left + PADDING;
@@ -249,13 +247,13 @@ public final class RaceHud {
         TextRenderer textRenderer = client.textRenderer;
         int textX = faceX + FACE_SIZE + FACE_GAP;
         int textY = y + PADDING + 1;
-        textRenderer.drawWithShadow(matrices, racer.name, textX, textY, QueueStatus.COLOR_TEXT);
+        textRenderer.drawWithShadow(matrices, racer.name, textX, textY, Colors.TEXT);
         if (showRank) {
             textRenderer.drawWithShadow(matrices, "#" + rank,
-                    textX + textRenderer.getWidth(racer.name + " "), textY, QueueStatus.COLOR_MUTED);
+                    textX + textRenderer.getWidth(racer.name + " "), textY, Colors.MUTED);
         }
         textRenderer.drawWithShadow(matrices, racer.label, textX, textY + LINE_HEIGHT,
-                QueueStatus.COLOR_MUTED);
+                Colors.MUTED);
     }
 
     private static String deadlineLabel() {
