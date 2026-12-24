@@ -101,6 +101,8 @@ public class MatchHistoryScreen extends PagedScreen {
         table.stretch().render(matrices, this.textRenderer, LEFT, TOP, this.width - 2 * LEFT, contentBottom(), mouseX, mouseY, true);
         RunModifier hovered = table.hoveredModifier();
         if (hovered != null) this.renderTooltip(matrices, RunModifiersScreen.details(this.textRenderer, hovered), mouseX, mouseY);
+        SeedIcon hoveredSeed = table.hoveredSeed();
+        if (hoveredSeed != null) this.renderTooltip(matrices, new LiteralText(hoveredSeed.label), mouseX, mouseY);
     }
 
     @Override
@@ -119,7 +121,6 @@ public class MatchHistoryScreen extends PagedScreen {
     private TextTable.Cell[] row(JSONObject entry, boolean versus) {
         boolean ranked = "ranked".equals(entry.optString("mode"));
         JSONObject opponent = entry.optJSONObject("opponent");
-        String seedType = entry.optString("seedType", "");
         int eloDelta = entry.optInt("eloDelta");
         double pp = entry.optDouble("pp", 0);
 
@@ -130,7 +131,7 @@ public class MatchHistoryScreen extends PagedScreen {
         if (versus) {
             cells.add(cell(opponent != null ? opponent.optString("username", "Unknown") : "", Colors.TEXT));
         }
-        cells.add(cell(seedType.isEmpty() ? "" : RunLabels.seedType(seedType), Colors.MUTED));
+        cells.add(TextTable.seed(entry.optString("seedType"), entry.optString("bastionType")));
         cells.add(entry.isNull("rtaMs")
                 ? cell("-", Colors.MUTED)
                 : cell(RunLabels.time(entry.optLong("rtaMs")), Colors.TEXT));

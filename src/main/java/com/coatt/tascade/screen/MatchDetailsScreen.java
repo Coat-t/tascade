@@ -81,7 +81,11 @@ public class MatchDetailsScreen extends BackendScreen {
         }
 
         int y = TOP;
-        this.drawStringWithShadow(matrices, this.textRenderer, about(data), LEFT, y, Colors.MUTED);
+        List<SeedIcon> seeds = SeedIcon.of(data.optString("seedType"), data.optString("bastionType"));
+        String about = when(data.optString("createdAt", null));
+        if (!about.isEmpty() && !seeds.isEmpty()) about += " · ";
+        this.drawStringWithShadow(matrices, this.textRenderer, about, LEFT, y, Colors.MUTED);
+        SeedIcon hoveredSeed = SeedIcon.drawRow(matrices, seeds, LEFT + this.textRenderer.getWidth(about), y - 1, mouseX, mouseY);
         y += TextTable.ROW_HEIGHT + SECTION_GAP;
         if (players.isEmpty()) {
             playerTable = null;
@@ -111,15 +115,7 @@ public class MatchDetailsScreen extends BackendScreen {
         }
 
         if (hovered != null) this.renderTooltip(matrices, RunModifiersScreen.details(this.textRenderer, hovered), mouseX, mouseY);
-    }
-
-    private static String about(JSONObject data) {
-        List<String> parts = new ArrayList<>();
-        String when = when(data.optString("createdAt", null));
-        if (!when.isEmpty()) parts.add(when);
-        String seedType = data.optString("seedType", "");
-        if (!seedType.isEmpty()) parts.add(RunLabels.seedType(seedType));
-        return String.join(" · ", parts);
+        if (hoveredSeed != null) this.renderTooltip(matrices, new LiteralText(hoveredSeed.label), mouseX, mouseY);
     }
 
     static String when(String timestamp) {

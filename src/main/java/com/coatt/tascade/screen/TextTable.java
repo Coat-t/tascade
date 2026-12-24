@@ -31,6 +31,7 @@ public final class TextTable {
     private int firstShownRow = 0;
     private int shownRows = 0;
     private RunModifier hoveredModifier = null;
+    private SeedIcon hoveredSeed = null;
     private float alpha = 1f;
     private int markedRow = -1;
     private boolean stretched = false;
@@ -88,25 +89,32 @@ public final class TextTable {
         final String text;
         final int color;
         final List<RunModifier> modifiers;
+        final List<SeedIcon> seeds;
 
-        private Cell(String text, int color, List<RunModifier> modifiers) {
+        private Cell(String text, int color, List<RunModifier> modifiers, List<SeedIcon> seeds) {
             this.text = text != null ? text : "";
             this.color = color;
             this.modifiers = modifiers;
+            this.seeds = seeds;
         }
 
         private int width(TextRenderer textRenderer) {
+            if (!seeds.isEmpty()) return SeedIcon.rowWidth(seeds.size());
             if (modifiers.isEmpty()) return textRenderer.getWidth(text);
             return modifiers.size() * (ICON_SIZE + ICON_GAP) - ICON_GAP;
         }
     }
 
     public static Cell cell(String text, int color) {
-        return new Cell(text, color, Collections.emptyList());
+        return new Cell(text, color, Collections.emptyList(), Collections.emptyList());
     }
 
     public static Cell modifiers(List<RunModifier> modifiers) {
-        return new Cell("", 0, new ArrayList<>(modifiers));
+        return new Cell("", 0, new ArrayList<>(modifiers), Collections.emptyList());
+    }
+
+    public static Cell seed(String seedType, String bastionType) {
+        return new Cell("", 0, Collections.emptyList(), SeedIcon.of(seedType, bastionType));
     }
 
     public Column column(String header) {
@@ -173,6 +181,7 @@ public final class TextTable {
 
         firstRowY = y;
         hoveredModifier = null;
+        hoveredSeed = null;
         firstShownRow = scroll != null ? scroll.firstRow(rows.size(), fit) : 0;
         shownRows = Math.min(fit, rows.size() - firstShownRow);
         Cell[] marked = markedRow >= 0 && markedRow < rows.size() ? rows.get(markedRow) : null;
@@ -187,7 +196,10 @@ public final class TextTable {
             for (int i = 0; i < columns.size() && i < row.length; i++) {
                 Column column = columns.get(i);
                 if (!column.shown) continue;
-                if (row[i].modifiers.isEmpty()) {
+                if (!row[i].seeds.isEmpty()) {
+                    SeedIcon hovered = SeedIcon.drawRow(matrices, row[i].seeds, column.x + column.indent, y - 1, mouseX, mouseY);
+                    if (hovered != null) hoveredSeed = hovered;
+                } else if (row[i].modifiers.isEmpty()) {
                     draw(matrices, textRenderer, column, row[i].text, y, row[i].color);
                 } else {
                     drawIcons(textRenderer, column, row[i], y, mouseX, mouseY);
@@ -204,6 +216,10 @@ public final class TextTable {
 
     public RunModifier hoveredModifier() {
         return hoveredModifier;
+    }
+
+    public SeedIcon hoveredSeed() {
+        return hoveredSeed;
     }
 
     private void drawIcons(TextRenderer textRenderer, Column column, Cell cell, int y, int mouseX, int mouseY) {

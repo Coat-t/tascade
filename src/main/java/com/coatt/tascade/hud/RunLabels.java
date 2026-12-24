@@ -20,18 +20,21 @@ public final class RunLabels {
     }
 
     public static String bastion(String bastionType) {
+        return titleCase(bastionName(bastionType)) + " Bastion";
+    }
+
+    // what players call it, the game has its own names for some
+    public static String bastionName(String bastionType) {
         String type = bastionType.toLowerCase(Locale.ROOT);
         switch (type) {
             case "units":
-            case "housing":
-                return "Housing Bastion";
+                return "housing";
             case "hoglin_stable":
             case "hoglin_stables":
             case "stable":
-            case "stables":
-                return "Stables Bastion";
+                return "stables";
             default:
-                return titleCase(type) + " Bastion";
+                return type;
         }
     }
 

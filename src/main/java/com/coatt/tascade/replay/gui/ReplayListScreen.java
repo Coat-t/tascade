@@ -5,6 +5,7 @@ import com.coatt.tascade.hud.RunLabels;
 import com.coatt.tascade.network.RoomState;
 import com.coatt.tascade.replay.ReplayStorage;
 import com.coatt.tascade.replay.play.ReplayPlayer;
+import com.coatt.tascade.screen.SeedIcon;
 import com.coatt.tascade.screen.TableScroll;
 import com.coatt.tascade.screen.TascadeScreen;
 import com.coatt.tascade.screen.TextTable;
@@ -128,6 +129,8 @@ public final class ReplayListScreen extends TascadeScreen {
             for (ReplayStorage.Entry entry : entries) table.row(row(entry));
             table.mark(selected);
             table.stretch().render(matrices, this.textRenderer, left, TOP, this.width - 2 * left, bottom - PADDING + 2, mouseX, mouseY, true, scroll);
+            SeedIcon hovered = table.hoveredSeed();
+            if (hovered != null) this.renderTooltip(matrices, new LiteralText(hovered.label), mouseX, mouseY);
         }
         String note = watchBlocked();
         watchButton.active = selected >= 0 && selected < entries.size() && note == null;
@@ -150,7 +153,6 @@ public final class ReplayListScreen extends TascadeScreen {
         }
         String result = entry.complete ? ReplayControlScreen.outcome(meta) : "Cut off";
         int resultColor = resultColor(meta.optString("outcome", ""), entry.complete);
-        String seed = meta.has("seedType") ? RunLabels.seedType(meta.optString("seedType")) : "";
         String time = meta.has("finalRtaMs") ? RunLabels.time(meta.optLong("finalRtaMs")) : "";
         String length = meta.has("durationMs") ? RunLabels.clock(meta.optLong("durationMs")) : "";
         String size = String.format("%.1f MB", entry.sizeBytes / (1024.0 * 1024.0));
@@ -158,7 +160,7 @@ public final class ReplayListScreen extends TascadeScreen {
                 cell(when, Colors.MUTED),
                 cell(mode, Colors.TEXT),
                 cell(result, resultColor),
-                cell(seed, Colors.MUTED),
+                TextTable.seed(meta.optString("seedType"), meta.optString("bastionType")),
                 cell(time, Colors.TEXT),
                 cell(length, Colors.MUTED),
                 cell(size, Colors.MUTED)};
