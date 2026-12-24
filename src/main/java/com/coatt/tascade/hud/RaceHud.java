@@ -11,6 +11,7 @@ import com.coatt.tascade.modifier.RunModifiers;
 import com.coatt.tascade.network.RoomState;
 import com.coatt.tascade.network.RunState;
 import com.coatt.tascade.network.TascadeClient;
+import com.coatt.tascade.replay.gui.Icon;
 import com.coatt.tascade.screen.RunModifiersScreen;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.fabricmc.api.EnvType;
@@ -45,6 +46,7 @@ public final class RaceHud {
     private static final int FACE_SIZE = 16;
     private static final int FACE_GAP = 4;
     private static final int LINE_HEIGHT = 10;
+    private static final int ICON_GAP = 3;
     private static final int BOX_HEIGHT = PADDING * 2 + LINE_HEIGHT * 2;
     private static final int BOX_GAP = 2;
     private static final int MIN_BOX_WIDTH = 110;
@@ -68,19 +70,25 @@ public final class RaceHud {
         final Identifier skin;
         final boolean self;
         final MutableText label;
+        final Icon icon;
         final RaceProgress.Standing standing;
         int rank = 0;
 
         Racer(String name, Identifier skin, boolean self, Map<String, Long> splits, Map<String, Long> goals) {
-            this(name, skin, self, stageLabel(splits), RaceProgress.of(splits, goals));
+            this(name, skin, self, stageLabel(splits), stageIcon(splits), RaceProgress.of(splits, goals));
         }
 
-        Racer(String name, Identifier skin, boolean self, MutableText label, RaceProgress.Standing standing) {
+        Racer(String name, Identifier skin, boolean self, MutableText label, Icon icon, RaceProgress.Standing standing) {
             this.name = name;
             this.skin = skin;
             this.self = self;
             this.label = label;
+            this.icon = icon;
             this.standing = standing;
+        }
+
+        int iconWidth() {
+            return icon != null ? icon.width + ICON_GAP : 0;
         }
     }
 
@@ -131,7 +139,7 @@ public final class RaceHud {
         int width = MIN_BOX_WIDTH;
         for (Racer racer : racers.values()) {
             int nameWidth = textRenderer.getWidth(racer.name) + (showRank ? textRenderer.getWidth(" #0") : 0);
-            int textWidth = Math.max(nameWidth, textRenderer.getWidth(racer.label));
+            int textWidth = Math.max(nameWidth, racer.iconWidth() + textRenderer.getWidth(racer.label));
             width = Math.max(width, PADDING + FACE_SIZE + FACE_GAP + textWidth + PADDING);
         }
         float scale = HudScale.oneStepSmaller(client);
@@ -252,7 +260,8 @@ public final class RaceHud {
             textRenderer.drawWithShadow(matrices, "#" + rank,
                     textX + textRenderer.getWidth(racer.name + " "), textY, Colors.MUTED);
         }
-        textRenderer.drawWithShadow(matrices, racer.label, textX, textY + LINE_HEIGHT,
+        if (racer.icon != null) racer.icon.draw(matrices, textX, textY + LINE_HEIGHT - 1);
+        textRenderer.drawWithShadow(matrices, racer.label, textX + racer.iconWidth(), textY + LINE_HEIGHT,
                 Colors.MUTED);
     }
 
@@ -286,7 +295,7 @@ public final class RaceHud {
                 PlayerListEntry entry = OpponentEntry.of(standing.uuid, standing.username);
                 skin = entry != null ? entry.getSkinTexture() : client.player.getSkinTexture();
             }
-            Racer racer = new Racer(standing.username, skin, self, roomLabel(standing),
+            Racer racer = new Racer(standing.username, skin, self, roomLabel(standing), roomIcon(standing),
                     RaceProgress.of(standing.splits, standing.goals));
             racer.rank = RoomState.rankOf(standing, standings);
             racers.put(standing.uuid, racer);
@@ -309,6 +318,11 @@ public final class RaceHud {
             return new LiteralText("forfeit".equals(reason) ? "Gave up" : "Out of the race");
         }
         return stageLabel(standing.splits);
+    }
+
+    private static Icon roomIcon(RoomState.Standing standing) {
+        if (standing.finished() || RoomState.STATUS_DNF.equals(standing.status)) return null;
+        return stageIcon(standing.splits);
     }
 
     private static String roomTimeLabel() {
@@ -335,6 +349,17 @@ public final class RaceHud {
     }
 
     private static MutableText stageLabel(Map<String, Long> splits) {
+        String latest = latestSplit(splits);
+        return latest != null ? RunLabels.split(latest) : new LiteralText("Overworld");
+    }
+
+    private static Icon stageIcon(Map<String, Long> splits) {
+        String latest = latestSplit(splits);
+        return latest != null ? Icon.of(latest) : Icon.RACE_START;
+    }
+
+    // null before the first one
+    private static String latestSplit(Map<String, Long> splits) {
         String latest = null;
         long latestAt = Long.MIN_VALUE;
         for (Map.Entry<String, Long> split : splits.entrySet()) {
@@ -344,7 +369,7 @@ public final class RaceHud {
                 latestAt = split.getValue();
             }
         }
-        return latest != null ? RunLabels.split(latest) : new LiteralText("Overworld");
+        return latest;
     }
 
     private static float slideStep() {
