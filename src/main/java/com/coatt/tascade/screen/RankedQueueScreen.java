@@ -122,7 +122,7 @@ public class RankedQueueScreen extends TascadeScreen implements MatchChatDock {
     @Override
     public Rect2i matchChatArea() {
         int bottom = this.height - 20 - bottomPadding - 6;
-        int width = Math.min(MatchChatOverlay.dockedWidth(this.client), this.width - 28);
+        int width = Math.min(MatchChatOverlay.width(this.client), this.width - 28);
         int top = statusBottom + 6;
         return new Rect2i(14, top, width, bottom - top);
     }

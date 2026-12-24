@@ -47,7 +47,7 @@ public class RoomResultScreen extends ResultScreen {
         List<RoomState.Standing> standings = RoomState.standings();
         String status = raceStatus();
         int x = LEFT + PADDING;
-        int maxWidth = Math.max(120, this.width - 2 * LEFT - 2 * PADDING - GAP - MatchChatOverlay.dockedWidth(this.client));
+        int maxWidth = Math.max(120, this.width - 2 * LEFT - 2 * PADDING - GAP - MatchChatOverlay.sideWidth(this.client));
         TextTable table = standings(standings);
         int tableTop = top + PADDING + LINE + 3;
         int fit = (contentBottom() - PADDING + 3 - tableTop) / TextTable.ROW_HEIGHT - 1;

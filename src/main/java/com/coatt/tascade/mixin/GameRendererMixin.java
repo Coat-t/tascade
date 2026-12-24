@@ -23,9 +23,8 @@ public abstract class GameRendererMixin {
     ClientSampler.frame(client);
     // frames keep coming while a world generates but ticks don't
     MatchChat.applyPending();
-    int top = TascadeScreen.overlayTop(client.currentScreen);
-    int belowQueueOverlay = QueueStatusOverlay.render(client, top);
-    MatchChatOverlay.render(client, belowQueueOverlay, top);
+    QueueStatusOverlay.render(client, TascadeScreen.overlayTop(client.currentScreen));
+    MatchChatOverlay.render(client);
   }
 
   @Inject(at = @At("RETURN"), method = "getFov", cancellable = true)

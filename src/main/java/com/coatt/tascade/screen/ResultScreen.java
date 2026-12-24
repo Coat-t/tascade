@@ -126,7 +126,7 @@ abstract class ResultScreen extends TascadeScreen implements MatchChatDock {
     @Override
     public Rect2i matchChatArea() {
         int right = this.width - LEFT;
-        int left = Math.max(sideLeft, right - MatchChatOverlay.dockedWidth(this.client));
+        int left = Math.max(sideLeft, right - MatchChatOverlay.sideWidth(this.client));
         return new Rect2i(left, sideTop, right - left, this.height - 10 - sideTop);
     }
 

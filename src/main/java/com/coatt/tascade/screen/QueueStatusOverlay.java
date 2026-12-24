@@ -19,9 +19,9 @@ public final class QueueStatusOverlay {
 
     private QueueStatusOverlay() {}
 
-    public static int render(MinecraftClient client, int top) {
-        if (!RunState.isQueued()) return 0;
-        if (client.currentScreen instanceof RankedQueueScreen) return 0;
+    public static void render(MinecraftClient client, int top) {
+        if (!RunState.isQueued()) return;
+        if (client.currentScreen instanceof RankedQueueScreen) return;
 
         String[][] lines = {
                 {"Ranked", SEPARATOR, QueueStatus.connection()},
@@ -58,6 +58,5 @@ public final class QueueStatusOverlay {
             }
         }
         RenderSystem.enableDepthTest();
-        return bottom;
     }
 }

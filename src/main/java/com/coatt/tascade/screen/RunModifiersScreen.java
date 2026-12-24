@@ -97,41 +97,18 @@ public class RunModifiersScreen extends TascadeScreen {
     }
 
     static int pickedStripHeight() {
-        return pickedStripHeight(null);
-    }
-
-    static int pickedStripHeight(Map<String, String> rules) {
-        return stripModifiers(rules).isEmpty() ? 0 : PICKED_FRAME + PICKED_ABOVE;
-    }
-
-    private static List<RunModifier> stripModifiers(Map<String, String> rules) {
-        if (rules == null) return RunModifiers.picked();
-        List<RunModifier> modifiers = new ArrayList<>();
-        for (String id : RunModifiers.inRoom(RunModifiers.selectedIds(), rules)) {
-            RunModifier modifier = RunModifiers.byId(id);
-            if (modifier != null) modifiers.add(modifier);
-        }
-        return modifiers;
+        return RunModifiers.picked().isEmpty() ? 0 : PICKED_FRAME + PICKED_ABOVE;
     }
 
     static List<StringRenderable> renderPickedStrip(MatrixStack matrices, MinecraftClient client, int screenWidth,
                                                     int centerX, int buttonTop, int mouseX, int mouseY) {
-        return renderPickedStrip(matrices, client, screenWidth, centerX, buttonTop, mouseX, mouseY, null);
-    }
-
-    static List<StringRenderable> renderPickedStrip(MatrixStack matrices, MinecraftClient client, int screenWidth,
-                                                    int centerX, int buttonTop, int mouseX, int mouseY,
-                                                    Map<String, String> rules) {
-        List<RunModifier> picked = stripModifiers(rules);
+        List<RunModifier> picked = RunModifiers.picked();
         if (picked.isEmpty()) return null;
         int rowWidth = iconRowWidth(picked.size());
         int x = Math.max(MARGIN, Math.min(centerX - rowWidth / 2, screenWidth - MARGIN - rowWidth));
         int y = buttonTop - PICKED_ABOVE - PICKED_FRAME;
         RunModifier hovered = renderIconRow(matrices, client, picked, x, y, mouseX, mouseY);
-        if (hovered == null) return null;
-        List<StringRenderable> tooltip = details(client.textRenderer, hovered);
-        if (forcedIn(rules, hovered.id)) tooltip.add(forcedNote());
-        return tooltip;
+        return hovered != null ? details(client.textRenderer, hovered) : null;
     }
 
     static boolean forcedIn(Map<String, String> rules, String id) {

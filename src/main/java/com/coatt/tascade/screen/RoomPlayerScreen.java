@@ -15,6 +15,7 @@ import net.minecraft.text.LiteralText;
 public class RoomPlayerScreen extends TascadeScreen {
     private static final int BUTTON_WIDTH = 150;
     private static final int BUTTON_GAP = 4;
+    private static final int PANEL_PADDING = 8;
     private static final int FACE_SIZE = 16;
 
     private final Screen parent;
@@ -43,19 +44,19 @@ public class RoomPlayerScreen extends TascadeScreen {
         int height = 32 + buttons * (20 + BUTTON_GAP);
         top = Math.max(30, (this.height - height) / 2);
         int y = top + 32;
-        coHostButton = this.addButton(new ButtonWidget(x, y, BUTTON_WIDTH, 20, new LiteralText("Make Co-host"),
+        coHostButton = this.addButton(new FlatButton(x, y, BUTTON_WIDTH, 20, new LiteralText("Make Co-host"),
                 buttonWidget -> toggleCoHost(), this::ownerOnlyTooltip));
         y += 20 + BUTTON_GAP;
-        ownerButton = this.addButton(new ButtonWidget(x, y, BUTTON_WIDTH, 20, new LiteralText("Make Host"),
+        ownerButton = this.addButton(new FlatButton(x, y, BUTTON_WIDTH, 20, new LiteralText("Make Host"),
                 buttonWidget -> confirmTransfer(), this::ownerOnlyTooltip));
         y += 20 + BUTTON_GAP;
-        kickButton = this.addButton(new ButtonWidget(x, y, BUTTON_WIDTH, 20, new LiteralText("Kick"),
+        kickButton = this.addButton(new FlatButton(x, y, BUTTON_WIDTH, 20, new LiteralText("Kick"),
                 buttonWidget -> kick(false), this::kickTooltip));
         y += 20 + BUTTON_GAP;
-        banButton = this.addButton(new ButtonWidget(x, y, BUTTON_WIDTH, 20, new LiteralText("Ban"),
+        banButton = this.addButton(new FlatButton(x, y, BUTTON_WIDTH, 20, new LiteralText("Ban"),
                 buttonWidget -> confirmBan(), this::kickTooltip));
         y += 20 + BUTTON_GAP;
-        this.addButton(new ButtonWidget(x, y, BUTTON_WIDTH, 20, new LiteralText("Back"), buttonWidget -> onClose()));
+        this.addButton(new FlatButton(x, y, BUTTON_WIDTH, 20, new LiteralText("Back"), buttonWidget -> onClose()));
         updateButtons();
     }
 
@@ -140,6 +141,8 @@ public class RoomPlayerScreen extends TascadeScreen {
     public void render(MatrixStack matrices, int mouseX, int mouseY, float delta) {
         this.renderBackground(matrices);
         renderTopBar(matrices);
+        panel(matrices, this.width / 2 - BUTTON_WIDTH / 2 - PANEL_PADDING, top - PANEL_PADDING,
+                this.width / 2 + BUTTON_WIDTH / 2 + PANEL_PADDING, top + 32 + 5 * (20 + BUTTON_GAP) - BUTTON_GAP + PANEL_PADDING, 1f);
         int nameWidth = this.textRenderer.getWidth(username);
         int rowWidth = FACE_SIZE + 6 + nameWidth;
         int x = this.width / 2 - rowWidth / 2;

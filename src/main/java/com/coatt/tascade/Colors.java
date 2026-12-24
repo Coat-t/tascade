@@ -24,6 +24,8 @@ public final class Colors {
     public static final int HUD_PANEL = 0x90000000;
     public static final int HOVER = 0x30FFFFFF;
     public static final int LINE = 0x20FFFFFF;
+    // what buttons, text fields and unpicked values are filled with
+    public static final int CONTROL = 0xFF3A4141;
     public static final int SCROLL_TRACK = 0x30FFFFFF;
     public static final int SCROLL_THUMB = 0x80FFFFFF;
     public static final int SCROLL_THUMB_ACTIVE = 0xC0FFFFFF;
