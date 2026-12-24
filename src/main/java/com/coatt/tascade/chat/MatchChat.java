@@ -19,16 +19,26 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 @Environment(EnvType.CLIENT)
 public final class MatchChat {
     private static final int MAX_HISTORY = 100;
-    private static final long LINGER_MS = 5_000;
+    // as long as vanilla shows a line
+    static final long LINE_SHOWN_MS = 10_000;
 
     // also read from the pinger thread
     private static volatile boolean open = false;
     private static String partnerName = null;
     private static boolean matchOver = false;
     private static long closedAtMs = 0;
-    private static final List<Text> history = new ArrayList<>();
+    private static final List<Line> history = new ArrayList<>();
     private static int revision = 0;
     private static final Queue<Runnable> incoming = new ConcurrentLinkedQueue<>();
+
+    static final class Line {
+        final Text text;
+        final long addedAtMs = System.currentTimeMillis();
+
+        Line(Text text) {
+            this.text = text;
+        }
+    }
 
     private MatchChat() {}
 
@@ -47,14 +57,14 @@ public final class MatchChat {
     }
 
     public static boolean isShowing() {
-        return open || (closedAtMs > 0 && System.currentTimeMillis() - closedAtMs < LINGER_MS);
+        return open || (closedAtMs > 0 && System.currentTimeMillis() - closedAtMs < LINE_SHOWN_MS);
     }
 
     public static String partnerName() {
         return partnerName;
     }
 
-    public static List<Text> history() {
+    static List<Line> history() {
         return Collections.unmodifiableList(history);
     }
 
@@ -154,7 +164,7 @@ public final class MatchChat {
     }
 
     private static void add(Text line, boolean toVanilla) {
-        history.add(line);
+        history.add(new Line(line));
         if (history.size() > MAX_HISTORY) history.remove(0);
         revision++;
         if (toVanilla) toVanillaChat(line);

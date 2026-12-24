@@ -13,17 +13,18 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.AbstractButtonWidget;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.client.gui.widget.SliderWidget;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.text.LiteralText;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import java.util.function.IntFunction;
-import java.util.function.IntConsumer;
+import java.util.function.LongConsumer;
+import java.util.function.LongFunction;
+import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 
 @Environment(EnvType.CLIENT)
 public class RoomSettingsScreen extends TascadeScreen {
@@ -31,12 +32,14 @@ public class RoomSettingsScreen extends TascadeScreen {
     private static final int TITLE_Y = 32;
     private static final int LIST_TOP = 48;
     private static final int PANEL_PADDING = 6;
-    private static final int ROW_HEIGHT = 24;
-    private static final int COLUMN_GAP = 20;
-    private static final int LABEL_GAP = 8;
-    private static final int MIN_CONTROL_WIDTH = 120;
-    private static final int MAX_CONTROL_WIDTH = 150;
-    private static final int NUMBER_WIDTH = 44;
+    private static final int SECTION_HEIGHT = 14;
+    private static final int SECTION_GAP = 6;
+    private static final int COLUMN_GAP = 12;
+    private static final int MIN_TWO_COLUMNS_WIDTH = 270;
+    private static final int MAX_COLUMN_WIDTH = 340;
+    private static final int FIELD_HEIGHT = 13;
+    private static final int TEXT_WIDTH = 140;
+    private static final int NUMBER_WIDTH = 40;
     private static final int MAX_PLAYERS = 32;
     private static final int BUTTON_WIDTH = 80;
 
@@ -46,6 +49,7 @@ public class RoomSettingsScreen extends TascadeScreen {
             RoomState.GOAL_COMPLETIONS, RoomState.GOAL_TIME, RoomState.GOAL_FIRST_PLUS);
     private static final List<String> VOTES = Arrays.asList(
             RoomState.VOTE_OFF, RoomState.VOTE_MAJORITY, RoomState.VOTE_UNANIMOUS);
+    private static final String[] VOTE_LABELS = {"Off", "Majority", "Unanimous"};
 
     private final Screen parent;
     private final boolean editable;
@@ -54,7 +58,7 @@ public class RoomSettingsScreen extends TascadeScreen {
     private String maxPlayersText;
     private String nameText;
     private String seedCustomText;
-    private IntSlider finishersSlider;
+    private SettingRow.Slider finishersSlider;
     private String seedIdText;
     private String goalCountText;
     private String goalMinutesText;
@@ -63,28 +67,29 @@ public class RoomSettingsScreen extends TascadeScreen {
 
     private final List<Row> rows = new ArrayList<>();
     private int columns;
+    // sections before this row go in the left column
+    private int rightColumnStart;
     private int columnWidth;
-    private int labelWidth;
-    private int controlWidth;
     private int columnsLeft;
     private int listBottom;
+    private int listHeight;
     private int scroll = 0;
     private boolean discardArmed = false;
     private String error = null;
 
     private static final class Row {
         final String label;
+        // null for a section heading
         final AbstractButtonWidget control;
+        // the range, next to a text field
         final String note;
-        final boolean narrow;
         int x;
         int y;
 
-        Row(String label, AbstractButtonWidget control, String note, boolean narrow) {
+        Row(String label, AbstractButtonWidget control, String note) {
             this.label = label;
             this.control = control;
             this.note = note;
-            this.narrow = narrow;
         }
     }
 
@@ -109,25 +114,55 @@ public class RoomSettingsScreen extends TascadeScreen {
         this.client.keyboard.enableRepeatEvents(true);
         rows.clear();
         finishersSlider = null;
+        section("Room");
         text("Room name", nameText, RoomState.NAME_MAX, text -> nameText = text);
         // the server refuses fewer than the players already in the room
         RoomState.Room current = RoomState.room();
         int fewestPlayers = Math.max(1, current != null ? current.members.size() : 1);
-        slider("Max players", fewestPlayers, MAX_PLAYERS, parseOr(maxPlayersText, settings.maxPlayers),
-                count -> count + (count == 1 ? " player" : " players"), count -> {
+        slider("Max players", fewestPlayers, MAX_PLAYERS, () -> parseOr(maxPlayersText, settings.maxPlayers),
+                count -> {
                     maxPlayersText = String.valueOf(count);
-                    if (finishersSlider != null) finishersSlider.setMax(count);
-                });
-        cycle("Seed", seedModeLabel(settings.seedMode), () -> {
-            settings.seedMode = next(SEED_MODES, settings.seedMode);
-            if (RoomState.SEED_TYPE.equals(settings.seedMode) && settings.seedType == null) {
-                settings.seedType = RoomState.SEED_TYPES.get(0);
-            }
+                    if (finishersSlider != null) limitFinishers((int) count);
+                }, count -> count + (count == 1 ? " player" : " players"));
+        toggle("Ready system", () -> settings.readyCheck, on -> settings.readyCheck = on);
+        int banned = current != null ? current.banned.size() : 0;
+        if (editable && banned > 0) {
+            link("Banned players", String.valueOf(banned), () -> this.client.openScreen(new BannedPlayersScreen(this)));
+        }
+
+        section("Race");
+        choice("Finish goal", GOALS, new String[] {"Finishers", "Time limit", "First + time"},
+                () -> settings.goalType, goal -> settings.goalType = goal);
+        switch (settings.goalType) {
+            case RoomState.GOAL_TIME:
+                number("Minutes", goalMinutesText, 3, text -> goalMinutesText = text, "1-180");
+                break;
+            case RoomState.GOAL_FIRST_PLUS:
+                number("Extra time (seconds)", goalSecondsText, 4, text -> goalSecondsText = text, "10-3600");
+                break;
+            default:
+                int maxPlayers = parseOr(maxPlayersText, settings.maxPlayers);
+                finishersSlider = slider("Finishers", 1, maxPlayers, () -> parseOr(goalCountText, settings.goalCount),
+                        count -> goalCountText = String.valueOf(count),
+                        count -> count == 1 ? "First to finish" : count + " finishers");
+                limitFinishers(maxPlayers);
+                break;
+        }
+        toggle("Cheats", () -> settings.cheats, on -> settings.cheats = on);
+        String modifierRules = RoomLobbyScreen.modifierRulesLabel(settings);
+        link("Modifier rules", modifierRules != null ? modifierRules : "All allowed",
+                () -> this.client.openScreen(new RoomModifierRulesScreen(this, settings, editable)));
+
+        rightColumnStart = rows.size();
+        section("Seed");
+        choice("Seed", SEED_MODES, new String[] {"Random", "Type", "Custom", "ID"}, () -> settings.seedMode, mode -> {
+            settings.seedMode = mode;
+            if (RoomState.SEED_TYPE.equals(mode) && settings.seedType == null) settings.seedType = RoomState.SEED_TYPES.get(0);
         });
         switch (settings.seedMode) {
             case RoomState.SEED_TYPE:
-                cycle("Seed type", settings.seedType != null ? RunLabels.seedType(settings.seedType) : "?",
-                        () -> settings.seedType = next(RoomState.SEED_TYPES, settings.seedType));
+                String[] types = RoomState.SEED_TYPES.stream().map(RunLabels::seedType).toArray(String[]::new);
+                choice("Seed type", RoomState.SEED_TYPES, types, () -> settings.seedType, type -> settings.seedType = type);
                 break;
             case RoomState.SEED_CUSTOM:
                 text("Custom seed", seedCustomText, 32, text -> seedCustomText = text);
@@ -139,64 +174,66 @@ public class RoomSettingsScreen extends TascadeScreen {
                 break;
         }
         difficultySlider();
-        cycle("Finish goal", goalLabel(settings.goalType), () -> settings.goalType = next(GOALS, settings.goalType));
-        switch (settings.goalType) {
-            case RoomState.GOAL_TIME:
-                number("Minutes", goalMinutesText, 3, text -> goalMinutesText = text, "1-180");
-                break;
-            case RoomState.GOAL_FIRST_PLUS:
-                number("Extra time", goalSecondsText, 4, text -> goalSecondsText = text, "s, 10-3600");
-                break;
-            default:
-                finishersSlider = slider("Finishers", 1, parseOr(maxPlayersText, settings.maxPlayers),
-                        parseOr(goalCountText, settings.goalCount),
-                        count -> count == 1 ? "First to finish" : count + " finishers",
-                        count -> goalCountText = String.valueOf(count));
-                goalCountText = String.valueOf(finishersSlider.current());
-                break;
+
+        section("Votes");
+        choice("Seed vote", VOTES, VOTE_LABELS, () -> settings.voteSeed, vote -> settings.voteSeed = vote);
+        if (!RoomState.VOTE_OFF.equals(settings.voteSeed)) {
+            number("Seed vote window (seconds)", windowText, 4, text -> windowText = text, "0 = any");
         }
-        cycle("Ready system", onOff(settings.readyCheck), () -> settings.readyCheck = !settings.readyCheck);
-        cycle("Cheats", onOff(settings.cheats), () -> settings.cheats = !settings.cheats);
-        cycle("Seed vote", RoomLobbyScreen.voteLabel(settings.voteSeed), () -> settings.voteSeed = next(VOTES, settings.voteSeed));
-        number("Seed vote window", windowText, 4, text -> windowText = text, "s, 0 = any");
-        cycle("End-race vote", RoomLobbyScreen.voteLabel(settings.voteEnd), () -> settings.voteEnd = next(VOTES, settings.voteEnd));
-        row("Modifier rules", new ButtonWidget(0, 0, 0, 20, new LiteralText("Modifier Rules..."),
-                buttonWidget -> this.client.openScreen(new RoomModifierRulesScreen(this, settings, editable))), null, false);
-        if (editable) {
-            RoomState.Room room = RoomState.room();
-            int banned = room != null ? room.banned.size() : 0;
-            row("Banned players", new ButtonWidget(0, 0, 0, 20, new LiteralText("Banned Players (" + banned + ")..."),
-                    buttonWidget -> this.client.openScreen(new BannedPlayersScreen(this))), null, false);
-        }
+        choice("End-race vote", VOTES, VOTE_LABELS, () -> settings.voteEnd, vote -> settings.voteEnd = vote);
 
         layout();
 
         int y = this.height - 20 - 10;
-        this.addButton(new ButtonWidget(this.width / 2 - BUTTON_WIDTH / 2, y, BUTTON_WIDTH, 20,
+        this.addButton(new FlatButton(this.width / 2 - BUTTON_WIDTH / 2, y, BUTTON_WIDTH, 20,
                 new LiteralText("Close"), buttonWidget -> onClose(), this::closeTooltip));
     }
 
     // rows
 
-    private void cycle(String label, String value, Runnable step) {
-        ButtonWidget button = new ButtonWidget(0, 0, 0, 20, new LiteralText(value), buttonWidget -> {
-            step.run();
+    private void toggle(String label, BooleanSupplier value, Consumer<Boolean> onChange) {
+        row(new SettingRow.Toggle(new LiteralText(label), value, on -> {
+            onChange.accept(on);
             error = null;
-            this.init(this.client, this.width, this.height);
-        });
-        button.active = editable;
-        row(label, button, null, false);
+        }));
     }
 
-    private IntSlider slider(String label, int min, int max, int value, IntFunction<String> format, IntConsumer onChange) {
-        IntSlider slider = new IntSlider(min, max, value, format, count -> {
+    // other rows can depend on the pick
+    private void choice(String label, List<String> values, String[] labels, Supplier<String> value, Consumer<String> onPick) {
+        row(new SettingRow.Choice(new LiteralText(label), labels, () -> Math.max(0, values.indexOf(value.get())), picked -> {
+            onPick.accept(values.get(picked));
+            error = null;
+            this.init(this.client, this.width, this.height);
+        }));
+    }
+
+    private SettingRow.Slider slider(String label, int min, int max, LongSupplier value, LongConsumer onChange,
+                                     LongFunction<String> format) {
+        SettingRow.Slider slider = new SettingRow.Slider(new LiteralText(label), min, max, value, count -> {
             onChange.accept(count);
             error = null;
-        });
-        slider.editable = editable;
+        }, format);
+        row(slider);
         slider.active = editable && max > min;
-        row(label, slider, null, false);
         return slider;
+    }
+
+    private void limitFinishers(int maxPlayers) {
+        finishersSlider.max = maxPlayers;
+        finishersSlider.active = editable && maxPlayers > 1;
+        int count = parseOr(goalCountText, settings.goalCount);
+        goalCountText = String.valueOf(Math.max(1, Math.min(maxPlayers, count)));
+    }
+
+    private void link(String label, String value, Runnable open) {
+        SettingRow.Link link = new SettingRow.Link(new LiteralText(label), value, open);
+        row(link);
+        link.active = true;
+    }
+
+    private void row(SettingRow row) {
+        row.active = editable;
+        rows.add(new Row(null, this.addButton(row), null));
     }
 
     private void difficultySlider() {
@@ -205,10 +242,10 @@ public class RoomSettingsScreen extends TascadeScreen {
         boolean custom = RoomState.SEED_CUSTOM.equals(settings.seedMode);
         // custom seeds without a difficulty get Medium loot
         int unset = custom ? WorldSeeds.MEDIUM : 0;
-        slider(custom ? "Loot difficulty" : "Seed Difficulty", custom ? 1 : 0, RoomState.DIFFICULTIES.size(),
-                settings.difficulty != null ? settings.difficulty : unset,
-                level -> level == 0 ? "Easy to Hard" : RoomState.DIFFICULTIES.get(level - 1),
-                level -> settings.difficulty = level == 0 ? null : (Integer) level);
+        slider(custom ? "Loot difficulty" : "Seed difficulty", custom ? 1 : 0, RoomState.DIFFICULTIES.size(),
+                () -> settings.difficulty != null ? settings.difficulty : unset,
+                level -> settings.difficulty = level == 0 ? null : (Integer) (int) level,
+                level -> level == 0 ? "Easy to Hard" : RoomState.DIFFICULTIES.get((int) level - 1));
     }
 
     private static int parseOr(String text, int fallback) {
@@ -219,120 +256,85 @@ public class RoomSettingsScreen extends TascadeScreen {
         }
     }
 
-    private static final class IntSlider extends SliderWidget {
-        private final int min;
-        private int max;
-        private boolean editable = true;
-        private final IntFunction<String> format;
-        private final IntConsumer onChange;
-
-        IntSlider(int min, int max, int value, IntFunction<String> format, IntConsumer onChange) {
-            super(0, 0, 0, 20, LiteralText.EMPTY, max > min ? (MathHelper.clamp(value, min, max) - min) / (double) (max - min) : 0);
-            this.min = min;
-            this.max = max;
-            this.format = format;
-            this.onChange = onChange;
-            updateMessage();
-        }
-
-        private int current() {
-            return max > min ? min + (int) Math.round(this.value * (max - min)) : min;
-        }
-
-        void setMax(int newMax) {
-            int count = Math.min(current(), Math.max(min, newMax));
-            max = Math.max(min, newMax);
-            this.value = max > min ? (count - min) / (double) (max - min) : 0;
-            this.active = editable && max > min;
-            updateMessage();
-            applyValue();
-        }
-
-        @Override
-        protected void updateMessage() {
-            setMessage(new LiteralText(format.apply(current())));
-        }
-
-        @Override
-        protected void applyValue() {
-            onChange.accept(current());
-        }
-    }
-
     private void number(String label, String value, int maxLength, Consumer<String> onChange, String note) {
-        TextFieldWidget field = field(label, value, maxLength, onChange);
+        FlatField field = field(label, value, maxLength, NUMBER_WIDTH, onChange, note);
         field.setTextPredicate(text -> text.matches("\\d*"));
-        row(label, field, note, true);
     }
 
     private void text(String label, String value, int maxLength, Consumer<String> onChange) {
-        row(label, field(label, value, maxLength, onChange), null, false);
+        field(label, value, maxLength, TEXT_WIDTH, onChange, null);
     }
 
-    private TextFieldWidget field(String label, String value, int maxLength, Consumer<String> onChange) {
-        TextFieldWidget field = new TextFieldWidget(this.textRenderer, 0, 0, 0, 20, new LiteralText(label));
+    private FlatField field(String label, String value, int maxLength, int width, Consumer<String> onChange, String note) {
+        FlatField field = new FlatField(this.textRenderer, 0, 0, width, FIELD_HEIGHT, new LiteralText(label));
         field.setMaxLength(maxLength);
         field.setText(value);
+        field.setCursorToStart();
         field.setChangedListener(text -> {
             onChange.accept(text);
             error = null;
         });
-        field.setEditable(editable);
+        rows.add(new Row(label, field, note));
+        if (editable) this.children.add(field);
         return field;
     }
 
-    private void row(String label, AbstractButtonWidget control, String note, boolean narrow) {
-        rows.add(new Row(label, control, note, narrow));
-        if (!(control instanceof TextFieldWidget)) this.addButton(control);
-        else this.children.add(control);
+    private void section(String label) {
+        rows.add(new Row(label, null, null));
     }
 
     private void layout() {
-        labelWidth = 0;
-        for (Row row : rows) labelWidth = Math.max(labelWidth, this.textRenderer.getWidth(row.label));
-        labelWidth += LABEL_GAP;
         int available = this.width - 2 * (LEFT + PANEL_PADDING);
         int twoColumns = (available - COLUMN_GAP) / 2;
-        columns = twoColumns >= labelWidth + MIN_CONTROL_WIDTH ? 2 : 1;
-        columnWidth = Math.min(labelWidth + MAX_CONTROL_WIDTH, columns == 2 ? twoColumns : available);
-        controlWidth = columnWidth - labelWidth;
+        columns = twoColumns >= MIN_TWO_COLUMNS_WIDTH ? 2 : 1;
+        columnWidth = Math.min(MAX_COLUMN_WIDTH, columns == 2 ? twoColumns : available);
         int totalWidth = columns * columnWidth + (columns - 1) * COLUMN_GAP;
         columnsLeft = (this.width - totalWidth) / 2;
         listBottom = this.height - 20 - 10 - PANEL_PADDING - 14;
-        scroll = Math.max(0, Math.min(scroll, maxScroll()));
+        placeRows();
+        int clamped = Math.max(0, Math.min(scroll, maxScroll()));
+        if (clamped == scroll) return;
+        scroll = clamped;
         placeRows();
     }
 
-    private int perColumn() {
-        return (rows.size() + columns - 1) / columns;
-    }
-
     private int maxScroll() {
-        return Math.max(0, perColumn() * ROW_HEIGHT - 4 - (listBottom - LIST_TOP));
+        return Math.max(0, listHeight - (listBottom - LIST_TOP));
     }
 
     private void placeRows() {
-        int perColumn = perColumn();
+        int column = 0;
+        int y = 0;
+        listHeight = 0;
         for (int i = 0; i < rows.size(); i++) {
             Row row = rows.get(i);
-            int column = i / perColumn;
+            if (columns == 2 && i == rightColumnStart) {
+                column = 1;
+                y = 0;
+            }
+            if (row.control == null && y > 0) y += SECTION_GAP;
             row.x = columnsLeft + column * (columnWidth + COLUMN_GAP);
-            row.y = LIST_TOP + (i % perColumn) * ROW_HEIGHT - scroll;
+            row.y = LIST_TOP + y - scroll;
+            y += row.control == null ? SECTION_HEIGHT : SettingRow.HEIGHT;
+            listHeight = Math.max(listHeight, y);
+            if (row.control == null) continue;
             AbstractButtonWidget control = row.control;
-            boolean inView = row.y >= LIST_TOP && row.y + 20 <= listBottom;
-            boolean field = control instanceof TextFieldWidget;
-            control.x = row.x + labelWidth + (field ? 1 : 0);
-            control.y = row.y + (field ? 1 : 0);
-            control.setWidth((row.narrow ? Math.min(NUMBER_WIDTH, controlWidth) : controlWidth) - (field ? 2 : 0));
-            if (field) {
-                TextFieldWidget textField = (TextFieldWidget) control;
-                textField.setVisible(inView);
-                // made before it had a width, the field scrolled its text out of sight
-                if (!textField.isFocused()) textField.setCursorToStart();
+            boolean inView = inView(row);
+            if (control instanceof FlatField) {
+                control.x = row.x + columnWidth - 4 - control.getWidth();
+                control.y = row.y + (SettingRow.HEIGHT - FIELD_HEIGHT) / 2;
+                ((FlatField) control).setVisible(inView);
             } else {
+                control.x = row.x;
+                control.y = row.y;
+                control.setWidth(columnWidth);
                 control.visible = inView;
             }
         }
+    }
+
+    private boolean inView(Row row) {
+        return row.y >= LIST_TOP && row.y + (row.control == null ? 8 : SettingRow.HEIGHT) <= listBottom;
     }
 
     // saving
@@ -486,34 +488,6 @@ public class RoomSettingsScreen extends TascadeScreen {
         }
     }
 
-    // labels
-
-    static String seedModeLabel(String mode) {
-        switch (mode) {
-            case RoomState.SEED_TYPE: return "Random seed of a type";
-            case RoomState.SEED_CUSTOM: return "Custom seed";
-            case RoomState.SEED_ID: return "Filtered seed by id";
-            default: return "Random filtered seed";
-        }
-    }
-
-    static String goalLabel(String goal) {
-        switch (goal) {
-            case RoomState.GOAL_TIME: return "Time limit";
-            case RoomState.GOAL_FIRST_PLUS: return "First finish + time";
-            default: return "First N finishers";
-        }
-    }
-
-    private static String onOff(boolean on) {
-        return on ? "On" : "Off";
-    }
-
-    private static String next(List<String> choices, String current) {
-        int index = choices.indexOf(current);
-        return choices.get((index + 1) % choices.size());
-    }
-
     // screen
 
     @Override
@@ -530,7 +504,7 @@ public class RoomSettingsScreen extends TascadeScreen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double amount) {
         if (maxScroll() > 0 && mouseY >= LIST_TOP && mouseY < listBottom) {
-            scroll = Math.max(0, Math.min(maxScroll(), scroll - (int) Math.round(amount * ROW_HEIGHT)));
+            scroll = Math.max(0, Math.min(maxScroll(), scroll - (int) Math.round(amount * SettingRow.HEIGHT)));
             placeRows();
             return true;
         }
@@ -544,18 +518,26 @@ public class RoomSettingsScreen extends TascadeScreen {
         drawCenteredText(matrices, this.textRenderer, this.title, this.width / 2, TITLE_Y, Colors.ACCENT);
 
         int left = columnsLeft - PANEL_PADDING;
-        panel(matrices, left, LIST_TOP - PANEL_PADDING, this.width - left, listBottom + PANEL_PADDING, 1f);
+        panel(matrices, left, LIST_TOP - PANEL_PADDING, this.width - left, Math.min(listBottom, LIST_TOP + listHeight) + PANEL_PADDING, 1f);
         for (Row row : rows) {
-            if (row.y < LIST_TOP || row.y + 20 > listBottom) continue;
-            this.textRenderer.drawWithShadow(matrices, row.label, row.x, row.y + 6,
-                    editable ? Colors.TEXT : Colors.MUTED);
-            if (row.control instanceof TextFieldWidget) row.control.render(matrices, mouseX, mouseY, delta);
-            if (row.note != null) {
-                int noteX = row.control.x + row.control.getWidth() + 6;
-                int room = row.x + columnWidth - noteX;
-                if (this.textRenderer.getWidth(row.note) <= room) {
-                    this.textRenderer.drawWithShadow(matrices, row.note, noteX, row.y + 6, Colors.MUTED);
-                }
+            if (row.label == null || !inView(row)) continue;
+            if (row.control == null) {
+                this.textRenderer.drawWithShadow(matrices, row.label, row.x + 4, row.y + 2, Colors.ACCENT);
+                continue;
+            }
+            int textY = row.y + 5;
+            this.textRenderer.drawWithShadow(matrices, row.label, row.x + 4, textY, editable ? Colors.TEXT : Colors.MUTED);
+            int right = row.x + columnWidth - 4;
+            if (editable) {
+                row.control.render(matrices, mouseX, mouseY, delta);
+                right = row.control.x - 6;
+            } else {
+                String value = ((FlatField) row.control).getText();
+                right -= this.textRenderer.getWidth(value);
+                this.textRenderer.drawWithShadow(matrices, value, right, textY, Colors.TEXT);
+            }
+            if (editable && row.note != null) {
+                this.textRenderer.drawWithShadow(matrices, row.note, right - this.textRenderer.getWidth(row.note), textY, Colors.MUTED);
             }
         }
         int maxScroll = maxScroll();
@@ -606,13 +588,13 @@ public class RoomSettingsScreen extends TascadeScreen {
             for (int i = first; i < shown.size() && i < first + fits; i++) {
                 String uuid = shown.get(i).uuid;
                 int y = LIST_TOP + (i - first) * ROW;
-                this.addButton(new ButtonWidget(listLeft + listWidth - UNBAN_WIDTH, y, UNBAN_WIDTH, 20,
+                this.addButton(new FlatButton(listLeft + listWidth - UNBAN_WIDTH, y, UNBAN_WIDTH, 20,
                         new LiteralText("Unban"), buttonWidget -> {
                             TascadeClient.getInstance().unbanFromRoom(uuid);
                             buttonWidget.active = false;
                         }));
             }
-            this.addButton(new ButtonWidget(this.width / 2 - BUTTON_WIDTH / 2, this.height - 20 - 10, BUTTON_WIDTH, 20,
+            this.addButton(new FlatButton(this.width / 2 - BUTTON_WIDTH / 2, this.height - 20 - 10, BUTTON_WIDTH, 20,
                     new LiteralText("Back"), buttonWidget -> onClose()));
         }
 
@@ -651,6 +633,9 @@ public class RoomSettingsScreen extends TascadeScreen {
             this.renderBackground(matrices);
             renderTopBar(matrices);
             drawCenteredText(matrices, this.textRenderer, this.title, this.width / 2, TITLE_Y, Colors.ACCENT);
+            int shownRows = Math.max(1, Math.min(fits(), shown.size()));
+            panel(matrices, listLeft - PANEL_PADDING, LIST_TOP - PANEL_PADDING, listLeft + listWidth + PANEL_PADDING,
+                    LIST_TOP + shownRows * ROW - 4 + PANEL_PADDING, 1f);
             if (shown.isEmpty()) {
                 drawCenteredString(matrices, this.textRenderer, "Nobody is banned.", this.width / 2, LIST_TOP + 6,
                         Colors.MUTED);

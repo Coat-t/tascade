@@ -10,6 +10,7 @@ import com.coatt.tascade.modifier.RunModifier;
 import com.coatt.tascade.modifier.RunModifiers;
 import com.coatt.tascade.network.RoomState;
 import com.coatt.tascade.network.TascadeClient;
+import com.coatt.tascade.replay.gui.Icon;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -31,42 +32,45 @@ import java.util.Map;
 @Environment(EnvType.CLIENT)
 public class RoomLobbyScreen extends TascadeScreen implements MatchChatDock {
     private static final int LEFT = 14;
-    private static final int TOP = 30;
-    private static final int GAP = 10;
+    private static final int TITLE_Y = 28;
+    private static final int STATUS_Y = 48;
+    private static final int TOP = 64;
+    private static final int GAP = 8;
     private static final int BUTTON_GAP = 4;
     private static final int BUTTON_PADDING = 12;
     private static final int ROW_HEIGHT = 12;
+    private static final int LINE_HEIGHT = 11;
+    private static final int HEADING_HEIGHT = 14;
     private static final int FACE_SIZE = 8;
     private static final int MOD_ICON_SIZE = 10;
     private static final int MOD_ICON_GAP = 2;
     private static final int MIN_NAME_WIDTH = 50;
     private static final String[] STATUSES = {"Ready", "Unready", "Racing", "Finished", "Gave up", "Offline", "Waiting"};
-    private static final int PANEL_PADDING = 4;
-    private static final int MIN_CHAT_HEIGHT = 48;
-    private static final int MIN_INFO_WIDTH = 170;
-    private static final int MAX_INFO_WIDTH = 230;
-    private static final int MIN_MEMBERS_WIDTH = 160;
+    private static final int PANEL_PADDING = 6;
+    private static final int MIN_CHAT_HEIGHT = 41;
+    private static final int MAX_CHAT_HEIGHT = 104;
+    private static final int MIN_RACE_WIDTH = 126;
+    private static final int MAX_RACE_WIDTH = 200;
+    private static final int STRIP_STEP = RunModifiersScreen.ICON_ROW_FRAME + RunModifiersScreen.ICON_ROW_GAP;
     private static final int RESULTS_SHOWN = 3;
     private static final long ERROR_SHOWN_MS = 8_000;
     private static final long COPIED_SHOWN_MS = 2_000;
 
-
     private final Screen parent;
 
     private int contentBottom;
-    private int infoX;
-    private int infoWidth;
-    private int membersX;
     private int membersWidth;
-    private int chatColumnX;
+    private int membersBottom;
+    private int raceX;
+    private int raceWidth;
+    private int raceButtonsTop;
+    private int stripTop;
+    private int stripColumns;
     private Rect2i chatArea = new Rect2i(0, 0, 0, 0);
 
-    private ButtonWidget copyButton;
-    private ButtonWidget hideButton;
-    private ButtonWidget readyButton;
-    private ButtonWidget modifiersButton;
-    private int buttonsTop;
-    private ButtonWidget startButton;
+    private ButtonWidget codeButton;
+    private FlatButton readyButton;
+    private FlatButton startButton;
     private boolean builtReadyCheck;
     private boolean builtPrivileged;
     private boolean builtInRoom;
@@ -87,109 +91,127 @@ public class RoomLobbyScreen extends TascadeScreen implements MatchChatDock {
         builtPrivileged = room != null && room.amPrivileged();
         if (room != null) syncModifiers(room);
 
-        List<ButtonWidget> bottom = new ArrayList<>();
-        bottom.add(button(new String[] {"Back"}, buttonWidget -> onClose()));
-        bottom.add(button(new String[] {"Leave Room"}, buttonWidget -> leave()));
-        // the modifiers screen reports changed picks by reopening this (init)
-        modifiersButton = button(new String[] {"Run Modifiers"},
-                buttonWidget -> this.client.openScreen(new RunModifiersScreen(this)));
-        bottom.add(modifiersButton);
-        if (room != null) {
-            String rules = builtPrivileged ? "Room Settings" : "View Rules";
-            bottom.add(button(new String[] {rules},
-                    buttonWidget -> this.client.openScreen(new RoomSettingsScreen(this, builtPrivileged))));
-        }
+        int buttonsTop = this.height - 20 - 10;
+        contentBottom = buttonsTop - GAP;
+        int available = this.width - 2 * LEFT;
+        raceWidth = Math.max(MIN_RACE_WIDTH, Math.min(MAX_RACE_WIDTH, available * 35 / 100));
+        raceX = this.width - LEFT - raceWidth;
+        membersWidth = available - GAP - raceWidth;
+        int chatHeight = Math.max(MIN_CHAT_HEIGHT, Math.min(MAX_CHAT_HEIGHT, (contentBottom - TOP) / 3));
+        membersBottom = contentBottom - chatHeight - GAP;
+        chatArea = new Rect2i(LEFT, contentBottom - chatHeight,
+                Math.min(MatchChatOverlay.width(this.client), membersWidth), chatHeight);
+
+        ButtonWidget back = place(button(new String[] {"Back"}, buttonWidget -> onClose()), LEFT, buttonsTop);
+        place(button(new String[] {"Leave Room"}, buttonWidget -> leave()), back.x + back.getWidth() + BUTTON_GAP, buttonsTop);
+
+        // racing on the right, leaving on the left
+        int right = this.width - LEFT;
         readyButton = null;
         startButton = null;
-        if (builtReadyCheck) {
-            readyButton = button(new String[] {"Ready", "Not Ready"}, buttonWidget -> toggleReady());
-            bottom.add(readyButton);
-        }
         if (builtPrivileged) {
             startButton = button(new String[] {"Start Race", "Force Start"},
                     buttonWidget -> TascadeClient.getInstance().startRoomRace(), this::startTooltip);
-            bottom.add(startButton);
+            startButton.primary = true;
+            right -= startButton.getWidth();
+            place(startButton, right, buttonsTop);
+            right -= BUTTON_GAP;
         }
-        int rows = layoutButtons(bottom);
-        buttonsTop = this.height - 10 - rows * 20 - (rows - 1) * BUTTON_GAP;
-        builtStripHeight = RunModifiersScreen.pickedStripHeight(room != null ? room.settings.modifiers : null);
-        contentBottom = buttonsTop - 8 - builtStripHeight;
-
-        int available = this.width - 2 * LEFT;
-        int chatWidth = MatchChatOverlay.dockedWidth(this.client);
-        if (available >= MIN_INFO_WIDTH + MIN_MEMBERS_WIDTH + chatWidth + 2 * GAP) {
-            int rest = available - chatWidth - 2 * GAP;
-            infoWidth = Math.min(MAX_INFO_WIDTH, rest / 2);
-            membersWidth = rest - infoWidth;
-            chatColumnX = this.width - LEFT - chatWidth;
-        } else {
-            infoWidth = Math.min(MAX_INFO_WIDTH, (available - GAP) / 2);
-            membersWidth = available - GAP - infoWidth;
-            chatColumnX = 0;
+        if (builtReadyCheck) {
+            readyButton = button(new String[] {"Ready", "Not Ready"}, buttonWidget -> toggleReady());
+            place(readyButton, right - readyButton.getWidth(), buttonsTop);
         }
-        infoX = LEFT;
-        membersX = infoX + infoWidth + GAP;
-        if (chatColumnX > 0) chatArea = new Rect2i(chatColumnX, TOP, this.width - LEFT - chatColumnX, contentBottom - TOP);
 
-        String code = room != null ? RoomState.shownCode(room.code) : "";
-        int codeRight = infoX + 2 * this.textRenderer.getWidth(code) + 8;
-        copyButton = this.addButton(new ButtonWidget(codeRight, TOP + 10 - 2,
-                this.textRenderer.getWidth("Copy Code") + BUTTON_PADDING, 20, new LiteralText("Copy Code"),
-                buttonWidget -> {
-                    RoomState.Room current = RoomState.room();
-                    if (current == null) return;
-                    this.client.keyboard.setClipboard(current.code);
-                    copiedAtMs = System.currentTimeMillis();
-                }));
-        copyButton.visible = room != null;
-        String hideLabel = TascadeConfig.hideRoomCode() ? "Show" : "Hide";
-        hideButton = this.addButton(new ButtonWidget(copyButton.x + copyButton.getWidth() + 4, TOP + 10 - 2,
-                Math.max(this.textRenderer.getWidth("Show"), this.textRenderer.getWidth("Hide")) + BUTTON_PADDING, 20,
-                new LiteralText(hideLabel), buttonWidget -> {
-                    TascadeConfig.setHideRoomCode(!TascadeConfig.hideRoomCode());
-                    this.init(this.client, this.width, this.height);
-                }, (button, matrices, mouseX, mouseY) -> this.renderTooltip(matrices, new LiteralText(
-                        TascadeConfig.hideRoomCode() ? "Show the room code" : "Hide the room code, e.g. while streaming"),
-                        mouseX, mouseY)));
-        hideButton.visible = room != null;
+        if (room != null) {
+            addRaceButtons(room);
+            addCodeButtons(room);
+        }
         updateButtons();
     }
 
-    private ButtonWidget button(String[] labels, ButtonWidget.PressAction onPress) {
+    private void addRaceButtons(RoomState.Room room) {
+        int x = raceX + PANEL_PADDING;
+        int width = raceWidth - 2 * PANEL_PADDING;
+        int y = contentBottom - PANEL_PADDING - 20;
+        // both screens report their changes by reopening this one (init)
+        this.addButton(new FlatButton(x, y, width, 20, new LiteralText("Run Modifiers"),
+                buttonWidget -> this.client.openScreen(new RunModifiersScreen(this))));
+        stripColumns = Math.max(1, (width + RunModifiersScreen.ICON_ROW_GAP) / STRIP_STEP);
+        builtStripHeight = stripHeight(room);
+        stripTop = y - builtStripHeight;
+        y = stripTop - 20 - BUTTON_GAP;
+        this.addButton(new FlatButton(x, y, width, 20, new LiteralText(builtPrivileged ? "Room Settings" : "View Rules"),
+                buttonWidget -> this.client.openScreen(new RoomSettingsScreen(this, builtPrivileged))));
+        raceButtonsTop = y;
+    }
+
+    private static List<RunModifier> myModifiers(RoomState.Room room) {
+        List<RunModifier> modifiers = new ArrayList<>();
+        for (String id : RunModifiers.inRoom(RunModifiers.selectedIds(), room.settings.modifiers)) {
+            RunModifier modifier = RunModifiers.byId(id);
+            if (modifier != null) modifiers.add(modifier);
+        }
+        return modifiers;
+    }
+
+    private int stripHeight(RoomState.Room room) {
+        int rows = (myModifiers(room).size() + stripColumns - 1) / stripColumns;
+        return rows == 0 ? 0 : rows * STRIP_STEP + 2;
+    }
+
+    // what you'll play with, right above the button that changes it
+    private List<StringRenderable> renderMyModifiers(MatrixStack matrices, RoomState.Room room, int mouseX, int mouseY) {
+        List<RunModifier> modifiers = myModifiers(room);
+        List<StringRenderable> tooltip = null;
+        int y = stripTop;
+        for (int i = 0; i < modifiers.size(); i += stripColumns) {
+            List<RunModifier> row = modifiers.subList(i, Math.min(modifiers.size(), i + stripColumns));
+            int x = raceX + (raceWidth - RunModifiersScreen.iconRowWidth(row.size())) / 2;
+            RunModifier hovered = RunModifiersScreen.renderIconRow(matrices, this.client, row, x, y, mouseX, mouseY);
+            if (hovered != null) {
+                tooltip = modifierTooltip(hovered, hovered.id);
+                if (RunModifiersScreen.forcedIn(room.settings.modifiers, hovered.id)) tooltip.add(RunModifiersScreen.forcedNote());
+            }
+            y += STRIP_STEP;
+        }
+        return tooltip;
+    }
+
+    private void addCodeButtons(RoomState.Room room) {
+        boolean hidden = TascadeConfig.hideRoomCode();
+        String hideLabel = hidden ? "Show the room code" : "Hide the room code, e.g. while streaming";
+        FlatButton hide = new FlatButton(this.width - LEFT - 20, TITLE_Y, 20, 20, new LiteralText(hideLabel), buttonWidget -> {
+            TascadeConfig.setHideRoomCode(!TascadeConfig.hideRoomCode());
+            this.init(this.client, this.width, this.height);
+        }, (button, matrices, mouseX, mouseY) -> this.renderTooltip(matrices, button.getMessage(), mouseX, mouseY));
+        hide.icon = Icon.EYE;
+        hide.iconDimmed = hidden;
+        this.addButton(hide);
+        String code = RoomState.shownCode(room.code);
+        codeButton = button(new String[] {code, "Copied!"}, buttonWidget -> {
+            RoomState.Room current = RoomState.room();
+            if (current == null) return;
+            this.client.keyboard.setClipboard(current.code);
+            copiedAtMs = System.currentTimeMillis();
+        }, (button, matrices, mouseX, mouseY) ->
+                this.renderTooltip(matrices, new LiteralText("Copy the room code"), mouseX, mouseY));
+        place(codeButton, hide.x - BUTTON_GAP - codeButton.getWidth(), TITLE_Y);
+    }
+
+    private ButtonWidget place(ButtonWidget button, int x, int y) {
+        button.x = x;
+        button.y = y;
+        return this.addButton(button);
+    }
+
+    private FlatButton button(String[] labels, ButtonWidget.PressAction onPress) {
         return button(labels, onPress, ButtonWidget.EMPTY);
     }
 
-    private ButtonWidget button(String[] labels, ButtonWidget.PressAction onPress, ButtonWidget.TooltipSupplier tooltip) {
+    private FlatButton button(String[] labels, ButtonWidget.PressAction onPress, ButtonWidget.TooltipSupplier tooltip) {
         int width = 0;
         for (String label : labels) width = Math.max(width, this.textRenderer.getWidth(label));
-        return new ButtonWidget(0, 0, Math.max(50, width + BUTTON_PADDING), 20, new LiteralText(labels[0]), onPress, tooltip);
-    }
-
-    private int layoutButtons(List<ButtonWidget> buttons) {
-        List<List<ButtonWidget>> rows = new ArrayList<>();
-        List<ButtonWidget> row = new ArrayList<>();
-        int x = LEFT;
-        for (ButtonWidget button : buttons) {
-            if (!row.isEmpty() && x + button.getWidth() > this.width - LEFT) {
-                rows.add(row);
-                row = new ArrayList<>();
-                x = LEFT;
-            }
-            row.add(button);
-            x += button.getWidth() + BUTTON_GAP;
-        }
-        if (!row.isEmpty()) rows.add(row);
-        for (int i = 0; i < rows.size(); i++) {
-            int y = this.height - 10 - 20 - (rows.size() - 1 - i) * (20 + BUTTON_GAP);
-            x = LEFT;
-            for (ButtonWidget button : rows.get(i)) {
-                button.x = x;
-                button.y = y;
-                x += button.getWidth() + BUTTON_GAP;
-                this.addButton(button);
-            }
-        }
-        return Math.max(1, rows.size());
+        return new FlatButton(0, 0, Math.max(50, width + BUTTON_PADDING), 20, new LiteralText(labels[0]), onPress, tooltip);
     }
 
     private static void syncModifiers(RoomState.Room room) {
@@ -209,7 +231,7 @@ public class RoomLobbyScreen extends TascadeScreen implements MatchChatDock {
             return;
         }
         if (!builtInRoom || room.settings.readyCheck != builtReadyCheck || room.amPrivileged() != builtPrivileged
-                || RunModifiersScreen.pickedStripHeight(room.settings.modifiers) != builtStripHeight) {
+                || stripHeight(room) != builtStripHeight) {
             this.init(this.client, this.width, this.height);
             return;
         }
@@ -225,6 +247,7 @@ public class RoomLobbyScreen extends TascadeScreen implements MatchChatDock {
         if (readyButton != null) {
             boolean ready = me != null && me.ready;
             readyButton.setMessage(new LiteralText(ready ? "Not Ready" : "Ready"));
+            readyButton.primary = startButton == null && !ready;
             readyButton.active = online && me != null && !room.racing();
         }
         if (startButton != null) {
@@ -288,76 +311,75 @@ public class RoomLobbyScreen extends TascadeScreen implements MatchChatDock {
         this.renderBackground(matrices);
         renderTopBar(matrices);
         RoomState.Room room = RoomState.room();
-        if (room == null) {
-            List<StringRenderable> pickedTooltip = renderPickedStrip(matrices, mouseX, mouseY);
-            super.render(matrices, mouseX, mouseY, delta);
-            if (pickedTooltip != null) this.renderTooltip(matrices, pickedTooltip, mouseX, mouseY);
-            return;
+        List<StringRenderable> tooltip = null;
+        if (room != null) {
+            renderHeader(matrices, room);
+            renderRace(matrices, room);
+            tooltip = renderMembers(matrices, room, mouseX, mouseY);
+            List<StringRenderable> mine = renderMyModifiers(matrices, room, mouseX, mouseY);
+            if (mine != null) tooltip = mine;
         }
-        int infoBottom = renderInfo(matrices, room);
-        if (chatColumnX == 0) {
-            int top = infoBottom + 4;
-            chatArea = new Rect2i(infoX, top, infoWidth, Math.max(0, contentBottom - top));
-        }
-        List<StringRenderable> tooltip = renderMembers(matrices, room, mouseX, mouseY);
-        List<StringRenderable> pickedTooltip = renderPickedStrip(matrices, mouseX, mouseY);
-        if (pickedTooltip != null) tooltip = pickedTooltip;
         super.render(matrices, mouseX, mouseY, delta);
         if (tooltip != null) this.renderTooltip(matrices, tooltip, mouseX, mouseY);
     }
 
-    private List<StringRenderable> renderPickedStrip(MatrixStack matrices, int mouseX, int mouseY) {
-        RoomState.Room room = RoomState.room();
-        return RunModifiersScreen.renderPickedStrip(matrices, this.client, this.width,
-                modifiersButton.x + modifiersButton.getWidth() / 2, buttonsTop, mouseX, mouseY,
-                room != null ? room.settings.modifiers : null);
+    private void renderHeader(MatrixStack matrices, RoomState.Room room) {
+        boolean copied = System.currentTimeMillis() - copiedAtMs < COPIED_SHOWN_MS;
+        codeButton.setMessage(new LiteralText(copied ? "Copied!" : RoomState.shownCode(room.code)));
+
+        int labelX = codeButton.x - 6 - this.textRenderer.getWidth("Code");
+        this.textRenderer.drawWithShadow(matrices, "Code", labelX, TITLE_Y + 6, Colors.MUTED);
+
+        int width = labelX - GAP - LEFT;
+        String name = room.settings.name;
+        if (2 * this.textRenderer.getWidth(name) <= width) {
+            matrices.push();
+            matrices.translate(LEFT, TITLE_Y, 0);
+            matrices.scale(2f, 2f, 1f);
+            this.textRenderer.drawWithShadow(matrices, name, 0, 0, Colors.ACCENT);
+            matrices.pop();
+        } else {
+            this.textRenderer.drawWithShadow(matrices, trim(name, width), LEFT, TITLE_Y + 6, Colors.ACCENT);
+        }
+
+        String error = RoomState.lastError;
+        boolean failed = error != null && System.currentTimeMillis() - RoomState.lastErrorAtMs < ERROR_SHOWN_MS;
+        this.textRenderer.drawWithShadow(matrices, trim(failed ? error : status(room), this.width - 2 * LEFT), LEFT, STATUS_Y,
+                failed ? Colors.BAD : statusColor(room));
     }
 
-    private int renderInfo(MatrixStack matrices, RoomState.Room room) {
-        int y = TOP;
-        boolean copied = System.currentTimeMillis() - copiedAtMs < COPIED_SHOWN_MS;
-        copyButton.setMessage(new LiteralText(copied ? "Copied!" : "Copy Code"));
-        this.textRenderer.drawWithShadow(matrices, trim(room.settings.name, infoWidth), infoX, y - 1, Colors.ACCENT);
-        y += 10;
-        matrices.push();
-        matrices.scale(2f, 2f, 1f);
-        this.textRenderer.drawWithShadow(matrices, RoomState.shownCode(room.code), infoX / 2f, (y + 2) / 2f, Colors.TEXT);
-        matrices.pop();
-        y += 24;
-
-        y = line(matrices, status(room), y, statusColor(room));
-        String error = RoomState.lastError;
-        if (error != null && System.currentTimeMillis() - RoomState.lastErrorAtMs < ERROR_SHOWN_MS) {
-            y = line(matrices, error, y, Colors.BAD);
-        }
-
-        int small = smallLineHeight();
-        List<String> rules = rulesSummary(room.settings);
-        List<RoomState.Standing> results = room.lastResults;
-        int resultLines = results.isEmpty() ? 0 : 1 + Math.min(RESULTS_SHOWN, results.size());
-        int detailsBottom = chatColumnX == 0 ? contentBottom - MIN_CHAT_HEIGHT - 4 : contentBottom;
-        int smallWidth = (int) (infoWidth / HudScale.oneStepSmaller(this.client));
-        if (resultLines > 0 && detailsBottom - y - 4 >= 2 * small) {
-            int shown = Math.min(resultLines, (detailsBottom - y - 4) / small);
-            y += 4;
-            drawSmall(matrices, "Last race", infoX, y, Colors.ACCENT);
-            y += small;
-            for (int i = 0; i < shown - 1; i++) {
-                RoomState.Standing standing = results.get(i);
-                String place = standing.place != null ? standing.place + "." : "-";
-                String time = standing.rtaMs != null ? RunLabels.time(standing.rtaMs) : "DNF";
-                drawSmall(matrices, trim(place + " " + standing.username + "  " + time, smallWidth), infoX, y,
-                        standing.place != null && standing.place == 1 ? Colors.HIGHLIGHT : Colors.TEXT);
-                y += small;
+    private void renderRace(MatrixStack matrices, RoomState.Room room) {
+        fill(matrices, raceX, TOP, raceX + raceWidth, contentBottom, Colors.PANEL);
+        int x = raceX + PANEL_PADDING;
+        int width = raceWidth - 2 * PANEL_PADDING;
+        int bottom = raceButtonsTop - PANEL_PADDING;
+        int y = TOP + PANEL_PADDING;
+        this.textRenderer.drawWithShadow(matrices, "Race", x, y, Colors.ACCENT);
+        y += HEADING_HEIGHT;
+        for (String rule : rulesSummary(room.settings)) {
+            for (StringRenderable line : this.textRenderer.wrapLines(new LiteralText(rule), width)) {
+                if (y + 8 > bottom) return;
+                this.textRenderer.drawWithShadow(matrices, line, x, y, Colors.TEXT);
+                y += LINE_HEIGHT;
             }
         }
-        int rulesShown = Math.max(0, Math.min(rules.size(), (detailsBottom - y - 4) / small));
-        y += 4;
-        for (int i = 0; i < rulesShown; i++) {
-            drawSmall(matrices, trim(rules.get(i), smallWidth), infoX, y, Colors.MUTED);
-            y += small;
+
+        List<RoomState.Standing> results = room.lastResults;
+        y += GAP;
+        // not worth a heading without at least the winner under it
+        if (results.isEmpty() || y + HEADING_HEIGHT + 8 > bottom) return;
+        this.textRenderer.drawWithShadow(matrices, "Last race", x, y, Colors.ACCENT);
+        y += HEADING_HEIGHT;
+        for (int i = 0; i < Math.min(RESULTS_SHOWN, results.size()) && y + 8 <= bottom; i++) {
+            RoomState.Standing standing = results.get(i);
+            String time = standing.rtaMs != null ? RunLabels.time(standing.rtaMs) : "DNF";
+            int timeWidth = this.textRenderer.getWidth(time);
+            String name = (standing.place != null ? standing.place + ". " : "- ") + standing.username;
+            boolean won = standing.place != null && standing.place == 1;
+            this.textRenderer.drawWithShadow(matrices, trim(name, width - timeWidth - 6), x, y, won ? Colors.HIGHLIGHT : Colors.TEXT);
+            this.textRenderer.drawWithShadow(matrices, time, x + width - timeWidth, y, Colors.MUTED);
+            y += LINE_HEIGHT;
         }
-        return y;
     }
 
     private static String status(RoomState.Room room) {
@@ -382,27 +404,18 @@ public class RoomLobbyScreen extends TascadeScreen implements MatchChatDock {
         return Colors.TEXT;
     }
 
-    static List<String> rulesSummary(RoomState.Settings settings) {
+    // only what sets this race apart, the rest is in the settings
+    private static List<String> rulesSummary(RoomState.Settings settings) {
         List<String> lines = new ArrayList<>();
         lines.add(settings.seedLabel());
         lines.add(settings.goalLabel());
-        lines.add("Ready check " + (settings.readyCheck ? "on" : "off") + " · Cheats " + (settings.cheats ? "on" : "off"));
-        String seedVote = RoomState.VOTE_OFF.equals(settings.voteSeed) ? "off"
-                : voteLabel(settings.voteSeed).toLowerCase(java.util.Locale.ROOT)
-                + (settings.voteSeedWindowSec > 0 ? " (first " + RoomState.durationLabel(settings.voteSeedWindowSec) + ")" : "");
-        lines.add("Seed vote: " + seedVote);
-        lines.add("End vote: " + voteLabel(settings.voteEnd).toLowerCase(java.util.Locale.ROOT));
-        lines.add(modifierRulesLabel(settings));
-        lines.add("Up to " + settings.maxPlayers + (settings.maxPlayers == 1 ? " player" : " players"));
+        if (settings.cheats) lines.add("Cheats allowed");
+        String modifiers = modifierRulesLabel(settings);
+        if (modifiers != null) lines.add(modifiers);
         return lines;
     }
 
-    static String voteLabel(String rule) {
-        if (RoomState.VOTE_MAJORITY.equals(rule)) return "Majority";
-        if (RoomState.VOTE_UNANIMOUS.equals(rule)) return "Unanimous";
-        return "Off";
-    }
-
+    // null when nothing is forced or disallowed
     static String modifierRulesLabel(RoomState.Settings settings) {
         List<String> forced = new ArrayList<>();
         int disallowed = 0;
@@ -414,7 +427,7 @@ public class RoomLobbyScreen extends TascadeScreen implements MatchChatDock {
                 disallowed++;
             }
         }
-        if (forced.isEmpty() && disallowed == 0) return "All modifiers allowed";
+        if (forced.isEmpty() && disallowed == 0) return null;
         StringBuilder label = new StringBuilder();
         if (!forced.isEmpty()) {
             label.append(forced.size() <= 2 ? "Forced: " + String.join(", ", forced) : forced.size() + " forced");
@@ -427,9 +440,9 @@ public class RoomLobbyScreen extends TascadeScreen implements MatchChatDock {
     }
 
     private List<StringRenderable> renderMembers(MatrixStack matrices, RoomState.Room room, int mouseX, int mouseY) {
-        int left = membersX;
-        int right = membersX + membersWidth;
-        fill(matrices, left, TOP, right, contentBottom, Colors.PANEL);
+        int left = LEFT;
+        int right = LEFT + membersWidth;
+        fill(matrices, left, TOP, right, membersBottom, Colors.PANEL);
         String heading = "Players (" + room.members.size() + "/" + room.settings.maxPlayers + ")";
         this.textRenderer.drawWithShadow(matrices, heading, left + PANEL_PADDING, TOP + PANEL_PADDING, Colors.ACCENT);
 
@@ -601,11 +614,11 @@ public class RoomLobbyScreen extends TascadeScreen implements MatchChatDock {
     }
 
     private int listTop() {
-        return TOP + PANEL_PADDING + 14;
+        return TOP + PANEL_PADDING + HEADING_HEIGHT;
     }
 
     private int shownRows() {
-        return Math.max(1, (contentBottom - listTop()) / ROW_HEIGHT);
+        return Math.max(1, (membersBottom - listTop() + 2) / ROW_HEIGHT);
     }
 
     @Override
@@ -629,7 +642,7 @@ public class RoomLobbyScreen extends TascadeScreen implements MatchChatDock {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double amount) {
-        if (mouseX >= membersX && mouseX < membersX + membersWidth && mouseY >= TOP && mouseY < contentBottom) {
+        if (mouseX >= LEFT && mouseX < LEFT + membersWidth && mouseY >= TOP && mouseY < membersBottom) {
             memberScroll -= (int) Math.round(amount * 3);
             return true;
         }
@@ -637,7 +650,7 @@ public class RoomLobbyScreen extends TascadeScreen implements MatchChatDock {
     }
 
     private RoomState.Member memberAt(RoomState.Room room, double mouseX, double mouseY) {
-        if (mouseX < membersX || mouseX >= membersX + membersWidth) return null;
+        if (mouseX < LEFT || mouseX >= LEFT + membersWidth) return null;
         int offset = (int) Math.floor(mouseY) - listTop() + 2;
         if (offset < 0) return null;
         int row = offset / ROW_HEIGHT;
@@ -647,15 +660,6 @@ public class RoomLobbyScreen extends TascadeScreen implements MatchChatDock {
     }
 
     // helpers
-
-    private int line(MatrixStack matrices, String text, int y, int color) {
-        this.textRenderer.drawWithShadow(matrices, trim(text, infoWidth), infoX, y, color);
-        return y + ROW_HEIGHT;
-    }
-
-    private int smallLineHeight() {
-        return (int) Math.ceil(9 * HudScale.oneStepSmaller(this.client)) + 1;
-    }
 
     private String trim(String text, int width) {
         if (this.textRenderer.getWidth(text) <= width) return text;

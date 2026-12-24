@@ -25,7 +25,7 @@ public class JoinRoomScreen extends TascadeScreen {
     private final Screen parent;
     private long shownSinceMs = System.currentTimeMillis();
     private TextFieldWidget codeField;
-    private ButtonWidget joinButton;
+    private FlatButton joinButton;
     private int fieldY;
 
     public JoinRoomScreen(Screen parent) {
@@ -38,7 +38,7 @@ public class JoinRoomScreen extends TascadeScreen {
         this.client.keyboard.enableRepeatEvents(true);
         String code = codeField != null ? codeField.getText() : "";
         fieldY = this.height / 2 - 20;
-        codeField = new TextFieldWidget(this.textRenderer, this.width / 2 - FIELD_WIDTH / 2, fieldY, FIELD_WIDTH, 20,
+        codeField = new FlatField(this.textRenderer, this.width / 2 - FIELD_WIDTH / 2, fieldY, FIELD_WIDTH, 20,
                 new LiteralText("Room code"));
         codeField.setMaxLength(CODE_LENGTH);
         codeField.setText(code);
@@ -48,9 +48,9 @@ public class JoinRoomScreen extends TascadeScreen {
 
         int buttonY = fieldY + 20 + 28;
         int left = this.width / 2 - BUTTON_WIDTH - BUTTON_GAP / 2;
-        joinButton = this.addButton(new ButtonWidget(left, buttonY, BUTTON_WIDTH, 20, new LiteralText("Join"),
+        joinButton = this.addButton(new FlatButton(left, buttonY, BUTTON_WIDTH, 20, new LiteralText("Join"),
                 buttonWidget -> join(), this::joinTooltip));
-        this.addButton(new ButtonWidget(left + BUTTON_WIDTH + BUTTON_GAP, buttonY, BUTTON_WIDTH, 20,
+        this.addButton(new FlatButton(left + BUTTON_WIDTH + BUTTON_GAP, buttonY, BUTTON_WIDTH, 20,
                 new LiteralText("Cancel"), buttonWidget -> onClose()));
         updateButtons();
     }
@@ -67,6 +67,7 @@ public class JoinRoomScreen extends TascadeScreen {
     }
 
     private void updateButtons() {
+        joinButton.primary = true;
         joinButton.active = !codeField.getText().trim().isEmpty() && TascadeClient.getInstance().isOnline()
                 && !TascadeClient.roomRequestPending();
         joinButton.setMessage(new LiteralText(TascadeClient.roomRequestPending() ? "Joining..." : "Join"));
@@ -108,6 +109,8 @@ public class JoinRoomScreen extends TascadeScreen {
     public void render(MatrixStack matrices, int mouseX, int mouseY, float delta) {
         this.renderBackground(matrices);
         renderTopBar(matrices);
+        int panelX = this.width / 2 - BUTTON_WIDTH - BUTTON_GAP / 2 - 10;
+        panel(matrices, panelX, fieldY - 40, this.width - panelX, fieldY + 20 + 28 + 20 + 10, 1f);
         drawCenteredText(matrices, this.textRenderer, this.title, this.width / 2, fieldY - 30, Colors.ACCENT);
         drawCenteredString(matrices, this.textRenderer, "Enter the " + CODE_LENGTH + "-character room code",
                 this.width / 2, fieldY - 16, Colors.MUTED);

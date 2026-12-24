@@ -142,7 +142,7 @@ public class RaceWaitScreen extends Screen implements MatchChatDock {
     public Rect2i matchChatArea() {
         int top = this.height / 2 + 32;
         int bottom = this.height - 20 - 10 - 6;
-        int width = Math.min(MatchChatOverlay.dockedWidth(this.client), this.width - 28);
+        int width = Math.min(MatchChatOverlay.width(this.client), this.width - 28);
         return new Rect2i(14, top, width, bottom - top);
     }
 

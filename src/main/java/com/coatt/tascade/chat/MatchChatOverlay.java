@@ -9,15 +9,18 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawableHelper;
 import net.minecraft.client.gui.Element;
+import net.minecraft.client.gui.hud.ChatHud;
 import net.minecraft.client.gui.screen.DownloadingTerrainScreen;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.options.ControlsOptionsScreen;
 import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.client.options.GameOptions;
 import net.minecraft.client.util.Rect2i;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.text.LiteralText;
 import net.minecraft.text.StringRenderable;
 import net.minecraft.text.Text;
+import net.minecraft.util.math.MathHelper;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
@@ -25,19 +28,17 @@ import java.util.List;
 
 @Environment(EnvType.CLIENT)
 public final class MatchChatOverlay {
-    private static final int MARGIN = 4;
+    private static final int FLOATING_X = 2;
+    // clears the row of buttons most screens end with
+    private static final int FLOATING_BOTTOM = 32;
+    private static final int PADDING = 2;
     private static final int GAP = 2;
-    private static final int PADDING = 4;
     private static final int LINE_HEIGHT = 9;
-    private static final int INPUT_HEIGHT = 14;
-    private static final int FLOATING_WIDTH = 220;
-    private static final int DOCKED_WIDTH = 280;
-    private static final int FLOATING_LINES = 6;
-    private static final int DOCKED_MAX_LINES = 12;
+    private static final int INPUT_HEIGHT = 12;
     private static final int MIN_DOCKED_WIDTH = 100;
     private static final int SCROLL_LINES = 3;
-    private static final int INPUT_BACKGROUND = 0x60000000;
     private static final int MAX_LENGTH = 256;
+    private static final double MIN_SCALE = 0.25;
 
     private enum Surface { NONE, VANILLA, DOCKED, FLOATING }
 
@@ -48,54 +49,61 @@ public final class MatchChatOverlay {
     private static float originX = 0;
     private static float originY = 0;
     private static float drawnScale = 1f;
+    private static Surface shown = Surface.NONE;
     private static int panelWidth = 0;
     private static int panelHeight = 0;
     private static int scroll = 0;
     // text field cursor blinks on ticks, which stop during worldgen, so it's ticked by the clock
     private static long lastCursorTickMs = 0;
 
-    private static List<StringRenderable> wrapped = new ArrayList<>();
+    private static List<WrappedLine> wrapped = new ArrayList<>();
     private static int wrappedRevision = -1;
     private static int wrappedWidth = -1;
 
+    private static final class WrappedLine {
+        final StringRenderable text;
+        final long addedAtMs;
+
+        WrappedLine(StringRenderable text, long addedAtMs) {
+            this.text = text;
+            this.addedAtMs = addedAtMs;
+        }
+    }
+
     private MatchChatOverlay() {}
 
-    public static void render(MinecraftClient client, int belowQueueOverlay, int top) {
+    // looks like the vanilla chat and follows its settings. docked lines stay, floating ones fade out
+    public static void render(MinecraftClient client) {
         Surface surface = surface(client);
         if (surface == Surface.NONE || surface == Surface.VANILLA) {
             hide();
             return;
         }
-        Rect2i dock = surface == Surface.DOCKED ? ((MatchChatDock) client.currentScreen).matchChatArea() : null;
+        shown = surface;
+        boolean docked = surface == Surface.DOCKED;
+        Rect2i area = docked ? ((MatchChatDock) client.currentScreen).matchChatArea() : floatingArea(client);
 
-        TextRenderer textRenderer = client.textRenderer;
         boolean canType = MatchChat.isOpen();
         if (!canType) focused = false;
+        else if (focusRequested) focused = true;
+        focusRequested = false;
 
-        float scale = HudScale.oneStepSmaller(client);
-        int width;
-        int maxLines;
-        if (dock != null) {
-            width = Math.round(dock.getWidth() / scale);
-            maxLines = Math.min(DOCKED_MAX_LINES,
-                    ((int) (dock.getHeight() / scale) - PADDING * 2 - INPUT_HEIGHT) / LINE_HEIGHT);
-        } else {
-            width = Math.min(FLOATING_WIDTH, (int) ((client.getWindow().getScaledWidth() - MARGIN * 2) / scale));
-            maxLines = FLOATING_LINES;
-        }
+        TextRenderer textRenderer = client.textRenderer;
+        GameOptions options = client.options;
+        float scale = scale(client);
+        int width = (int) (area.getWidth() / scale);
+        int chatHeight = ChatHud.getHeight(focused ? options.chatHeightFocused : options.chatHeightUnfocused);
+        int fits = (int) (area.getHeight() / scale) - GAP - INPUT_HEIGHT;
+        int maxLines = Math.max(1, Math.min(chatHeight, fits) / LINE_HEIGHT);
 
-        List<StringRenderable> lines = wrap(textRenderer, width - PADDING * 2);
-        int shown = Math.min(maxLines, lines.size());
-        scroll = Math.max(0, Math.min(scroll, lines.size() - shown));
-        int height = PADDING * 2 + shown * LINE_HEIGHT + INPUT_HEIGHT;
+        List<WrappedLine> lines = wrap(textRenderer, width - PADDING * 2);
+        int count = Math.min(maxLines, lines.size());
+        scroll = Math.max(0, Math.min(scroll, lines.size() - count));
+        int height = count * LINE_HEIGHT + GAP + INPUT_HEIGHT;
         int inputTop = height - INPUT_HEIGHT;
 
-        float x = dock != null ? dock.getX() : MARGIN;
-        float y = dock != null
-                ? dock.getY() + dock.getHeight() - height * scale
-                : (belowQueueOverlay > 0 ? belowQueueOverlay + GAP : top + MARGIN);
-        originX = HudScale.snapToScreenPixel(client, x);
-        originY = HudScale.snapToScreenPixel(client, y);
+        originX = HudScale.snapToScreenPixel(client, area.getX());
+        originY = HudScale.snapToScreenPixel(client, area.getY() + area.getHeight() - height * scale);
         drawnScale = scale;
         panelWidth = width;
         panelHeight = height;
@@ -106,52 +114,85 @@ public final class MatchChatOverlay {
         RenderSystem.scalef(scale, scale, 1f);
         MatrixStack matrices = new MatrixStack();
         RenderSystem.disableDepthTest();
-        DrawableHelper.fill(matrices, 0, 0, width, height, Colors.HUD_PANEL);
-        DrawableHelper.fill(matrices, 0, inputTop, width, height, INPUT_BACKGROUND);
 
-        int first = lines.size() - shown - scroll;
-        for (int i = 0; i < shown; i++) {
-            textRenderer.drawWithShadow(matrices, lines.get(first + i), PADDING, PADDING + i * LINE_HEIGHT, Colors.TEXT);
+        boolean fades = !docked && !focused;
+        double textOpacity = options.chatOpacity * 0.9 + 0.1;
+        int first = lines.size() - count - scroll;
+        for (int i = 0; i < count; i++) {
+            WrappedLine line = lines.get(first + i);
+            double opacity = fades ? fade(line.addedAtMs) : 1;
+            int textAlpha = (int) (255 * opacity * textOpacity);
+            // alpha below 4 renders fully opaque
+            if (textAlpha < 4) continue;
+            int y = i * LINE_HEIGHT;
+            int backgroundAlpha = (int) (255 * opacity * options.textBackgroundOpacity);
+            DrawableHelper.fill(matrices, 0, y, width, y + LINE_HEIGHT, Colors.alpha(0, backgroundAlpha));
+            RenderSystem.enableBlend();
+            textRenderer.drawWithShadow(matrices, line.text, PADDING, y + 1, Colors.alpha(Colors.TEXT, textAlpha));
+            RenderSystem.disableBlend();
         }
 
-        int textY = inputTop + (INPUT_HEIGHT - 8) / 2;
-        if (!canType) {
-            textRenderer.drawWithShadow(matrices, "Chat closed", PADDING, textY, Colors.MUTED);
-        } else {
-            TextFieldWidget field = input(client);
-            if (focusRequested) {
-                focusRequested = false;
-                focused = true;
-            }
-            field.setSelected(focused);
-            long now = System.currentTimeMillis();
-            if (focused && now - lastCursorTickMs >= 50) {
-                field.tick();
-                lastCursorTickMs = now;
-            }
-            field.x = PADDING;
-            field.y = textY;
-            field.setWidth(width - PADDING * 2);
-            if (!focused && field.getText().isEmpty()) {
-                if (canFocus(client)) {
-                    Text key = client.options.keyChat.getBoundKeyLocalizedText();
-                    textRenderer.drawWithShadow(matrices, new LiteralText("Press ").append(key).append(" to chat"),
-                            field.x, textY, Colors.MUTED);
-                }
-            } else {
-                field.render(matrices, (int) localX(mouseX(client)), (int) localY(mouseY(client)), 0f);
-            }
-        }
+        if (docked || focused) renderInput(client, matrices, inputTop, width, canType);
         RenderSystem.enableDepthTest();
         RenderSystem.popMatrix();
     }
 
-    public static int dockedWidth(MinecraftClient client) {
-        return Math.round(DOCKED_WIDTH * HudScale.oneStepSmaller(client));
+    private static void renderInput(MinecraftClient client, MatrixStack matrices, int top, int width, boolean canType) {
+        TextRenderer textRenderer = client.textRenderer;
+        DrawableHelper.fill(matrices, 0, top, width, top + INPUT_HEIGHT, client.options.getTextBackgroundColor(Integer.MIN_VALUE));
+        int textY = top + (INPUT_HEIGHT - 8) / 2;
+        if (!canType) {
+            textRenderer.drawWithShadow(matrices, "Chat closed", PADDING, textY, Colors.MUTED);
+            return;
+        }
+        TextFieldWidget field = input(client);
+        field.setSelected(focused);
+        long now = System.currentTimeMillis();
+        if (focused && now - lastCursorTickMs >= 50) {
+            field.tick();
+            lastCursorTickMs = now;
+        }
+        field.x = PADDING;
+        field.y = textY;
+        field.setWidth(width - PADDING * 2);
+        if (focused || !field.getText().isEmpty()) {
+            field.render(matrices, (int) localX(mouseX(client)), (int) localY(mouseY(client)), 0f);
+        } else if (canFocus(client)) {
+            Text key = client.options.keyChat.getBoundKeyLocalizedText();
+            textRenderer.drawWithShadow(matrices, new LiteralText("Press ").append(key).append(" to chat"),
+                    field.x, textY, Colors.MUTED);
+        }
+    }
+
+    // the same curve as ChatHud#getMessageOpacityMultiplier
+    private static double fade(long addedAtMs) {
+        double left = 1 - (System.currentTimeMillis() - addedAtMs) / (double) MatchChat.LINE_SHOWN_MS;
+        double opacity = MathHelper.clamp(left * 10, 0, 1);
+        return opacity * opacity;
+    }
+
+    private static Rect2i floatingArea(MinecraftClient client) {
+        int width = Math.min(width(client), client.getWindow().getScaledWidth() - FLOATING_X * 2);
+        return new Rect2i(FLOATING_X, 0, width, client.getWindow().getScaledHeight() - FLOATING_BOTTOM);
+    }
+
+    private static float scale(MinecraftClient client) {
+        return (float) Math.max(MIN_SCALE, client.options.chatScale);
+    }
+
+    // the vanilla chat's width
+    public static int width(MinecraftClient client) {
+        return ChatHud.getWidth(client.options.chatWidth) + PADDING * 2;
+    }
+
+    // for a chat that shares the screen with a table
+    public static int sideWidth(MinecraftClient client) {
+        return Math.min(width(client), client.getWindow().getScaledWidth() * 2 / 5);
     }
 
     public static boolean hidesVanillaChat(MinecraftClient client) {
-        return surface(client) == Surface.DOCKED;
+        Surface surface = surface(client);
+        return surface == Surface.DOCKED || surface == Surface.FLOATING;
     }
 
     public static boolean onKey(MinecraftClient client, int key, int scancode, int action, int modifiers) {
@@ -185,7 +226,7 @@ public final class MatchChatOverlay {
     }
 
     public static boolean onMouseClick(MinecraftClient client, double x, double y, int button) {
-        if (!isShown() || !canFocus(client)) return false;
+        if (!takesMouse(client)) return false;
         double localX = localX(x);
         double localY = localY(y);
         boolean overPanel = localX >= 0 && localX < panelWidth && localY >= 0 && localY < panelHeight;
@@ -204,7 +245,7 @@ public final class MatchChatOverlay {
     }
 
     public static boolean onMouseScroll(MinecraftClient client, double x, double y, double amount) {
-        if (!isShown() || !canFocus(client)) return false;
+        if (!takesMouse(client)) return false;
         double localX = localX(x);
         double localY = localY(y);
         if (localX < 0 || localX >= panelWidth || localY < 0 || localY >= panelHeight) return false;
@@ -217,9 +258,9 @@ public final class MatchChatOverlay {
         Screen screen = client.currentScreen;
         if (screen instanceof MatchChatDock) {
             Rect2i area = ((MatchChatDock) screen).matchChatArea();
-            float scale = HudScale.oneStepSmaller(client);
+            float scale = scale(client);
             boolean fits = area != null && area.getWidth() / scale >= MIN_DOCKED_WIDTH
-                    && area.getHeight() / scale >= PADDING * 2 + LINE_HEIGHT + INPUT_HEIGHT;
+                    && area.getHeight() / scale >= LINE_HEIGHT + GAP + INPUT_HEIGHT;
             return fits ? Surface.DOCKED : Surface.FLOATING;
         }
         if (client.world != null && client.isInSingleplayer() && !(screen instanceof DownloadingTerrainScreen)) {
@@ -230,6 +271,11 @@ public final class MatchChatOverlay {
 
     private static boolean canFocus(MinecraftClient client) {
         return client.currentScreen != null;
+    }
+
+    // a floating chat nobody is typing in lets clicks through to the screen under it
+    private static boolean takesMouse(MinecraftClient client) {
+        return isShown() && canFocus(client) && (shown == Surface.DOCKED || focused);
     }
 
     private static boolean screenIsTyping(Screen screen) {
@@ -250,13 +296,13 @@ public final class MatchChatOverlay {
     }
 
     private static void hide() {
-        panelWidth = 0;
+        shown = Surface.NONE;
         focused = false;
         focusRequested = false;
     }
 
     private static boolean isShown() {
-        return panelWidth > 0;
+        return shown != Surface.NONE;
     }
 
     private static double localX(double x) {
@@ -267,10 +313,14 @@ public final class MatchChatOverlay {
         return (y - originY) / drawnScale;
     }
 
-    private static List<StringRenderable> wrap(TextRenderer textRenderer, int width) {
+    private static List<WrappedLine> wrap(TextRenderer textRenderer, int width) {
         if (wrappedRevision != MatchChat.revision() || wrappedWidth != width) {
-            List<StringRenderable> lines = new ArrayList<>();
-            for (Text line : MatchChat.history()) lines.addAll(textRenderer.wrapLines(line, width));
+            List<WrappedLine> lines = new ArrayList<>();
+            for (MatchChat.Line line : MatchChat.history()) {
+                for (StringRenderable part : textRenderer.wrapLines(line.text, width)) {
+                    lines.add(new WrappedLine(part, line.addedAtMs));
+                }
+            }
             if (wrappedRevision != MatchChat.revision()) scroll = 0;
             wrapped = lines;
             wrappedRevision = MatchChat.revision();

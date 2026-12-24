@@ -27,6 +27,7 @@ public class RoomModifierRulesScreen extends TascadeScreen {
     private static final int ROW_HEIGHT = 26;
     private static final int MAX_LIST_WIDTH = 380;
     private static final int RULE_WIDTH = 70;
+    private static final int RULE_HEIGHT = 14;
     private static final int STRIP_WIDTH = 2;
     private static final int ICON_SIZE = 16;
     private static final RunModifier.Type[] TYPE_ORDER = {
@@ -67,7 +68,7 @@ public class RoomModifierRulesScreen extends TascadeScreen {
             button.active = editable;
             ruleButtons.add(button);
         }
-        this.addButton(new ButtonWidget(this.width / 2 - 40, this.height - 20 - 10, 80, 20,
+        this.addButton(new FlatButton(this.width / 2 - 40, this.height - 20 - 10, 80, 20,
                 new LiteralText(editable ? "Done" : "Back"), buttonWidget -> onClose()));
         scroll = Math.max(0, Math.min(scroll, maxScroll()));
         placeButtons();
@@ -119,8 +120,8 @@ public class RoomModifierRulesScreen extends TascadeScreen {
         for (int i = 0; i < ruleButtons.size(); i++) {
             ButtonWidget button = ruleButtons.get(i);
             int y = LIST_TOP + i * ROW_HEIGHT - scroll;
-            button.x = listLeft + listWidth - RULE_WIDTH - 3;
-            button.y = y + 2;
+            button.x = listLeft + listWidth - RULE_WIDTH - 5;
+            button.y = y + (ROW_HEIGHT - 2 - RULE_HEIGHT) / 2;
             button.visible = rowInView(y);
         }
     }
@@ -197,9 +198,9 @@ public class RoomModifierRulesScreen extends TascadeScreen {
         if (hovered != null) this.renderTooltip(matrices, tooltip(hovered), mouseX, mouseY);
     }
 
-    private class RuleButton extends ButtonWidget {
+    private class RuleButton extends FlatButton {
         RuleButton(MutableText label, PressAction onPress) {
-            super(0, 0, RULE_WIDTH, 20, label, onPress);
+            super(0, 0, RULE_WIDTH, RULE_HEIGHT, label, onPress);
         }
 
         @Override
