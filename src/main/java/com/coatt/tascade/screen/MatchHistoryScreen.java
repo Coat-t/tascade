@@ -44,7 +44,7 @@ public class MatchHistoryScreen extends PagedScreen {
     private JSONArray entries;
 
     public MatchHistoryScreen(Screen parent, String uuid, String name) {
-        super(new LiteralText(name != null ? "Match History · " + name : "Match History"), parent);
+        super(new LiteralText(name != null ? "Match History: " + name : "Match History"), parent);
         this.uuid = uuid;
     }
 

@@ -36,9 +36,9 @@ public class RoomResultScreen extends ResultScreen {
         RoomState.Room room = RoomState.room();
         StringBuilder context = new StringBuilder(room != null ? room.settings.name : "Custom room");
         if (summary.seedType != null && !summary.seedType.isEmpty()) {
-            context.append(" · ").append(RunLabels.seedType(summary.seedType));
+            context.append(", ").append(RunLabels.seedType(summary.seedType));
         }
-        if (room != null) context.append(" · ").append(room.settings.goalLabel());
+        if (room != null) context.append(", ").append(room.settings.goalDetail());
         return context.toString();
     }
 
@@ -108,11 +108,11 @@ public class RoomResultScreen extends ResultScreen {
         for (RoomState.Standing standing : RoomState.standings()) {
             if (RoomState.STATUS_RACING.equals(standing.status)) racing++;
         }
-        StringBuilder status = new StringBuilder("Race in progress · ").append(racing).append(" still racing");
+        StringBuilder status = new StringBuilder("Race in progress, ").append(racing).append(" still racing");
         long endsAt = RoomState.raceEndsAtMs;
         if (endsAt > 0) {
             long left = Math.max(0, endsAt - System.currentTimeMillis());
-            status.append(" · ").append(clock(left)).append(" left");
+            status.append(", ").append(clock(left)).append(" left");
         }
         return status.toString();
     }

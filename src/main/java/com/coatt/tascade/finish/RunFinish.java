@@ -79,7 +79,7 @@ public final class RunFinish {
             hud.setTitles(null, subtitle, -1, -1, -1);
             hud.setTitles(title, null, -1, -1, -1);
         } else {
-            hud.setOverlayMessage(Colors.text(opponent + " finished · finish before " + deadline + " to win", Colors.HIGHLIGHT), false);
+            hud.setOverlayMessage(Colors.text(opponent + " finished. Finish before " + deadline + " to win", Colors.HIGHLIGHT), false);
         }
         MatchSounds.deadlineSet();
     }

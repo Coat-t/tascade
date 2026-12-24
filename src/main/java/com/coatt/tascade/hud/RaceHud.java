@@ -155,12 +155,12 @@ public final class RaceHud {
         RenderSystem.disableDepthTest();
 
         String mode = RunState.isRanked() ? "Ranked" : RunState.isRoom() ? roomName(textRenderer, width) : "Solo";
-        if (RunState.cheats) mode += " · Cheats";
-        else if (RunState.isSolo() && RunState.ppMultiplier != 1) mode += " · " + RunModifier.format(RunState.ppMultiplier) + " pp";
+        if (RunState.cheats) mode += ", cheats";
+        else if (RunState.isSolo() && RunState.ppMultiplier != 1) mode += ", " + RunModifier.format(RunState.ppMultiplier) + " pp";
         textRenderer.drawWithShadow(matrices, mode, right - textRenderer.getWidth(mode), top, Colors.ACCENT);
         int lineY = top + LINE_HEIGHT;
         if (RunState.isRanked() && (RunState.pace != 1 || RunState.opponentPace != 1)) {
-            String pace = "Pace " + RunModifier.format(RunState.pace) + " · them " + RunModifier.format(RunState.opponentPace);
+            String pace = "Pace " + RunModifier.format(RunState.pace) + " vs " + RunModifier.format(RunState.opponentPace);
             textRenderer.drawWithShadow(matrices, pace, right - textRenderer.getWidth(pace), lineY, Colors.MUTED);
             lineY += LINE_HEIGHT;
         }
@@ -311,7 +311,7 @@ public final class RaceHud {
     }
 
     private static MutableText roomLabel(RoomState.Standing standing) {
-        if (standing.finished() && standing.rtaMs != null) return new LiteralText("Finished · " + RunLabels.time(standing.rtaMs));
+        if (standing.finished() && standing.rtaMs != null) return new LiteralText("Finished in " + RunLabels.time(standing.rtaMs));
         if (RoomState.STATUS_DNF.equals(standing.status)) {
             RoomState.Racer racer = RoomState.racer(standing.uuid);
             String reason = racer != null ? racer.dnfReason : null;
@@ -337,7 +337,7 @@ public final class RaceHud {
         RoomState.Vote vote = RoomState.vote;
         if (vote == null) return null;
         String what = "seed".equals(vote.type) ? "new seed" : "end race";
-        return "Vote: " + what + " " + vote.yes.size() + "/" + vote.needed + " · " + vote.secondsLeft() + "s";
+        return "Vote: " + what + " " + vote.yes.size() + "/" + vote.needed + " (" + vote.secondsLeft() + "s)";
     }
 
     private static int rankOf(Racer racer, Map<String, Racer> racers) {

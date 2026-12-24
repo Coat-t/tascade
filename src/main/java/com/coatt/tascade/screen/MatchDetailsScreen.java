@@ -83,7 +83,7 @@ public class MatchDetailsScreen extends BackendScreen {
         int y = TOP;
         List<SeedIcon> seeds = SeedIcon.of(data.optString("seedType"), data.optString("bastionType"));
         String about = when(data.optString("createdAt", null));
-        if (!about.isEmpty() && !seeds.isEmpty()) about += " · ";
+        if (!about.isEmpty() && !seeds.isEmpty()) about += "  ";
         this.drawStringWithShadow(matrices, this.textRenderer, about, LEFT, y, Colors.MUTED);
         SeedIcon hoveredSeed = SeedIcon.drawRow(matrices, seeds, LEFT + this.textRenderer.getWidth(about), y - 1, mouseX, mouseY);
         y += TextTable.ROW_HEIGHT + SECTION_GAP;

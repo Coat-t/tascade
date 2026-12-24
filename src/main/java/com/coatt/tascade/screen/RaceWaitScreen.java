@@ -116,8 +116,8 @@ public class RaceWaitScreen extends Screen implements MatchChatDock {
         if (RunState.isRoom()) {
             RoomState.Room room = RoomState.room();
             int players = RoomState.racers().size();
-            String line = (room != null ? room.settings.name : "Custom room") + " · " + players + (players == 1 ? " player" : " players");
-            if (room != null) line += " · " + room.settings.goalLabel();
+            String line = (room != null ? room.settings.name : "Custom room") + ", " + players + (players == 1 ? " player" : " players");
+            if (room != null) line += ", " + room.settings.goalDetail();
             drawCentered(screen, matrices, line, screen.height / 2 + 16, Colors.MUTED);
         }
         if (RunState.isRanked() && RunState.opponentName != null) {

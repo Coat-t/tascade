@@ -295,7 +295,7 @@ public class PlayScreen extends TascadeScreen {
             drawCentered(matrices, trimTo(room.settings.name, panelWidth - 2 * PANEL_PADDING), center, y, Colors.TEXT);
             y += 12;
             int players = room.members.size();
-            drawSmallCentered(matrices, RoomState.shownCode(room.code) + " · " + players + (players == 1 ? " player" : " players"),
+            drawSmallCentered(matrices, RoomState.shownCode(room.code) + ", " + players + (players == 1 ? " player" : " players"),
                     center, y, Colors.MUTED);
             return;
         }
