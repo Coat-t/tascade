@@ -200,7 +200,7 @@ public final class ReplayControlScreen extends Screen {
                 at = marker.time;
             }
             ReplayPlayer.Band band = Timeline.bandAt(player, at);
-            lines.add(new LiteralText(player.formatRunTime(at) + (band != null ? "  ·  " + band.name : "")));
+            lines.add(new LiteralText(player.formatRunTime(at) + (band != null ? "  " + band.name : "")));
             this.renderTooltip(matrices, lines, mouseX, mouseY - 12);
         }
     }

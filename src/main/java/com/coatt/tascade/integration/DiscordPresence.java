@@ -93,7 +93,7 @@ public final class DiscordPresence {
 
     private static String roomDetails() {
         int players = com.coatt.tascade.network.RoomState.racers().size();
-        return "Custom room" + (players > 1 ? " · " + players + " players" : "");
+        return "Custom room" + (players > 1 ? ", " + players + " players" : "");
     }
 
     private static String rankedDetails() {
@@ -132,7 +132,7 @@ public final class DiscordPresence {
         String run = "RANKED".equals(meta.optString("mode"))
                 ? (meta.has("opponentName") ? (runner.isEmpty() ? me() : runner) + " vs " + meta.optString("opponentName") : "Ranked match")
                 : "Solo run";
-        String state = run + " · " + ReplayControlScreen.outcome(meta);
+        String state = run + ", " + ReplayControlScreen.outcome(meta);
         if (meta.has("finalRtaMs")) state += " (" + RunLabels.time(meta.optLong("finalRtaMs")) + ")";
         if (own) return activity(details, state);
         UUID runnerId;

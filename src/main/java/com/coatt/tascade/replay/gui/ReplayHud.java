@@ -33,7 +33,7 @@ public final class ReplayHud {
         String view = player.isPov() ? "Runner's view" : "Free camera";
         String first = state + "  " + clock;
         String resolution = player.runnerResolution();
-        String second = view + (resolution != null ? "  ·  " + resolution : "") + "  ·  Esc: controls";
+        String second = view + (resolution != null ? ", " + resolution : "") + "   Esc: controls";
         int widest = Math.max(text.getWidth(first), text.getWidth(second));
         int y = width - 4 - widest < width / 2 + 96 ? height - 72 : height - 22;
 

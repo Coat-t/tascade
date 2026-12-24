@@ -15,7 +15,7 @@ public final class QueueStatusOverlay {
     private static final int MARGIN = 4;
     private static final int PADDING = 4;
     private static final int LINE_HEIGHT = 10;
-    private static final String SEPARATOR = " · ";
+    private static final String SEPARATOR = "  ";
 
     private QueueStatusOverlay() {}
 

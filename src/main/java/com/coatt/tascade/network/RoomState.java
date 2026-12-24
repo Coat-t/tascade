@@ -266,6 +266,12 @@ public final class RoomState {
       }
     }
 
+    // the goal as a detail in the middle of a line
+    public String goalDetail() {
+      String label = goalLabel();
+      return Character.toLowerCase(label.charAt(0)) + label.substring(1);
+    }
+
     public String seedLabel() {
       switch (seedMode) {
         case SEED_TYPE:

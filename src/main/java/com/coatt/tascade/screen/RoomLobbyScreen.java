@@ -410,13 +410,12 @@ public class RoomLobbyScreen extends TascadeScreen implements MatchChatDock {
         lines.add(settings.seedLabel());
         lines.add(settings.goalLabel());
         if (settings.cheats) lines.add("Cheats allowed");
-        String modifiers = modifierRulesLabel(settings);
-        if (modifiers != null) lines.add(modifiers);
+        lines.addAll(modifierRules(settings));
         return lines;
     }
 
-    // null when nothing is forced or disallowed
-    static String modifierRulesLabel(RoomState.Settings settings) {
+    // empty when nothing is forced or disallowed
+    static List<String> modifierRules(RoomState.Settings settings) {
         List<String> forced = new ArrayList<>();
         int disallowed = 0;
         for (Map.Entry<String, String> rule : settings.modifiers.entrySet()) {
@@ -427,16 +426,12 @@ public class RoomLobbyScreen extends TascadeScreen implements MatchChatDock {
                 disallowed++;
             }
         }
-        if (forced.isEmpty() && disallowed == 0) return null;
-        StringBuilder label = new StringBuilder();
+        List<String> rules = new ArrayList<>();
         if (!forced.isEmpty()) {
-            label.append(forced.size() <= 2 ? "Forced: " + String.join(", ", forced) : forced.size() + " forced");
+            rules.add(forced.size() <= 2 ? "Forced: " + String.join(", ", forced) : forced.size() + " forced");
         }
-        if (disallowed > 0) {
-            if (label.length() > 0) label.append(" · ");
-            label.append(disallowed).append(" disallowed");
-        }
-        return label.toString();
+        if (disallowed > 0) rules.add(disallowed + " disallowed");
+        return rules;
     }
 
     private List<StringRenderable> renderMembers(MatrixStack matrices, RoomState.Room room, int mouseX, int mouseY) {

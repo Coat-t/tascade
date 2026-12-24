@@ -73,7 +73,7 @@ public final class RunSummary {
 
     public MutableText subtitle() {
         String time = RunLabels.time(timeMs);
-        return new LiteralText(timeHolder != null ? time + " · " + timeHolder : time);
+        return new LiteralText(timeHolder != null ? timeHolder + " in " + time : time);
     }
 
     public static String ordinal(int n) {

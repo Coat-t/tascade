@@ -66,10 +66,10 @@ public class RunResultScreen extends ResultScreen {
     protected String context() {
         StringBuilder context = new StringBuilder(summary.ranked ? "Ranked" : "Solo");
         if (summary.seedType != null && !summary.seedType.isEmpty()) {
-            context.append(" · ").append(RunLabels.seedType(summary.seedType));
+            context.append(", ").append(RunLabels.seedType(summary.seedType));
         }
         if (summary.bastionType != null && !summary.bastionType.isEmpty()) {
-            context.append(" · ").append(RunLabels.bastion(summary.bastionType));
+            context.append(", ").append(RunLabels.bastion(summary.bastionType));
         }
         return context.toString();
     }
@@ -247,7 +247,7 @@ public class RunResultScreen extends ResultScreen {
         if (hasElo()) parts.add(summary.newElo + " elo (" + eloDelta() + ")");
         if (hasPp()) parts.add(RunLabels.pp(summary.ppAwarded) + (ppTotal().isEmpty() ? "" : " (" + ppTotal() + ")"));
         if (parts.isEmpty()) return y + 3;
-        text(matrices, String.join(" · ", parts), LEFT, y, Colors.TEXT);
+        text(matrices, String.join(", ", parts), LEFT, y, Colors.TEXT);
         return y + LINE + 3;
     }
 }

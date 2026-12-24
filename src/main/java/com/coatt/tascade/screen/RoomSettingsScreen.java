@@ -149,8 +149,8 @@ public class RoomSettingsScreen extends TascadeScreen {
                 break;
         }
         toggle("Cheats", () -> settings.cheats, on -> settings.cheats = on);
-        String modifierRules = RoomLobbyScreen.modifierRulesLabel(settings);
-        link("Modifier rules", modifierRules != null ? modifierRules : "All allowed",
+        List<String> modifierRules = RoomLobbyScreen.modifierRules(settings);
+        link("Modifier rules", modifierRules.isEmpty() ? "All allowed" : String.join("; ", modifierRules),
                 () -> this.client.openScreen(new RoomModifierRulesScreen(this, settings, editable)));
 
         rightColumnStart = rows.size();
