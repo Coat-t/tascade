@@ -105,6 +105,8 @@ public class ProfileScreen extends BackendScreen {
                     mouseX, mouseY, true, scroll);
             RunModifier hovered = plays.hoveredModifier();
             if (hovered != null) this.renderTooltip(matrices, RunModifiersScreen.details(this.textRenderer, hovered), mouseX, mouseY);
+            SeedIcon hoveredSeed = plays.hoveredSeed();
+            if (hoveredSeed != null) this.renderTooltip(matrices, new LiteralText(hoveredSeed.label), mouseX, mouseY);
         }
     }
 
@@ -189,13 +191,12 @@ public class ProfileScreen extends BackendScreen {
         for (int i = 0; i < plays.length(); i++) {
             JSONObject play = plays.optJSONObject(i);
             if (play == null || play.optDouble("rawPP", 0) <= 0) continue;
-            String seedType = play.optString("seedType", "");
             shown.add(play);
             table.row(
                     cell(String.valueOf(play.optInt("rank", i + 1)), Colors.MUTED),
                     cell("ranked".equals(play.optString("mode")) ? "Ranked" : "Solo", Colors.TEXT),
                     TextTable.modifiers(RunModifiers.fromJson(play.optJSONArray("modifiers"))),
-                    cell(seedType.isEmpty() ? "" : RunLabels.seedType(seedType), Colors.MUTED),
+                    TextTable.seed(play.optString("seedType"), play.optString("bastionType")),
                     cell(play.isNull("rtaMs") ? "-" : RunLabels.time(play.optLong("rtaMs")), Colors.TEXT),
                     cell(RunLabels.pp(play.optDouble("rawPP")), Colors.GOOD),
                     cell(RunLabels.pp(play.optDouble("weightedPP")), Colors.TEXT),
