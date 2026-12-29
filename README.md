@@ -46,7 +46,7 @@ The mod jar is written to `build/libs/`.
 There are two main ways to contribute to the development of Tascade, by reporting issues and submitting pull requests.
 
 
-If your contribution contains AI-generated content, please specify which tool you used and how AI was involved in it. 
+Use whatever tools you like, but make sure you understand your changes and have tested them in game!
 
 Help translating Tascade on [Crowdin](https://crowdin.com/project/tascade)!
 
