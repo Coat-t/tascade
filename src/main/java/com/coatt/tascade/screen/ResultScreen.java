@@ -48,12 +48,10 @@ abstract class ResultScreen extends TascadeScreen implements MatchChatDock {
     protected abstract void renderResult(MatrixStack matrices, int top, int mouseX, int mouseY);
 
     protected void leaveButtons(String back) {
-        this.addButton(new ButtonWidget(LEFT, buttonY(), BUTTON_WIDTH, 20, new LiteralText(back), buttonWidget -> {
-            if (this.client.world != null) BackgroundSave.leaveWorld(this.client);
-            this.client.openScreen(new TitleScreen());
-        }));
-        this.addButton(new ButtonWidget(LEFT + BUTTON_WIDTH + 6, buttonY(), BUTTON_WIDTH, 20, new LiteralText("Spectate"),
+        this.addButton(new ButtonWidget(LEFT, buttonY(), BUTTON_WIDTH, 20, new LiteralText(back),
                 buttonWidget -> this.onClose()));
+        this.addButton(new ButtonWidget(LEFT + BUTTON_WIDTH + 6, buttonY(), BUTTON_WIDTH, 20, new LiteralText("Spectate"),
+                buttonWidget -> spectate()));
     }
 
     protected final int buttonY() {
@@ -64,10 +62,15 @@ abstract class ResultScreen extends TascadeScreen implements MatchChatDock {
         return buttonY() - GAP;
     }
 
-    @Override
-    public void onClose() {
+    private void spectate() {
         RunFinish.clearTitle(this.client);
         this.client.openScreen(null);
+    }
+
+    @Override
+    public void onClose() {
+        if (this.client.world != null) BackgroundSave.leaveWorld(this.client);
+        this.client.openScreen(new TitleScreen());
     }
 
     @Override
