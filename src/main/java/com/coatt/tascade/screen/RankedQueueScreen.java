@@ -101,7 +101,7 @@ public class RankedQueueScreen extends TascadeScreen implements MatchChatDock {
     private static List<MutableText> status() {
         List<MutableText> lines = new ArrayList<>();
         if (!RunState.isQueued()) {
-            lines.add(Colors.text("Not in queue", Colors.TEXT));
+            lines.add(Colors.text(RunState.isRanked() ? "Starting match..." : "Not in queue", Colors.TEXT));
         } else {
             lines.add(Colors.text(QueueStatus.status(), Colors.TEXT));
             String players = QueueStatus.matchFound() ? null : QueueStatus.players();

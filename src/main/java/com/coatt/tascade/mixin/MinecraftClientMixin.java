@@ -14,6 +14,7 @@ import com.coatt.tascade.network.RoomState;
 import com.coatt.tascade.screen.MainScreen;
 import com.coatt.tascade.screen.RoomLobbyScreen;
 import com.coatt.tascade.screen.RunNoticeScreen;
+import com.coatt.tascade.screen.StartTransition;
 import com.coatt.tascade.world.RunWorldOpening;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.mojang.serialization.Lifecycle;
@@ -155,8 +156,9 @@ public abstract class MinecraftClientMixin {
   }
 
   @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gl/Framebuffer;endWrite()V"))
-  private void tascade$replayPieChart(boolean tick, CallbackInfo ci) {
+  private void tascade$onTopOfFrame(boolean tick, CallbackInfo ci) {
     ReplayPlayer.renderPieChart();
+    StartTransition.render((MinecraftClient) (Object) this);
   }
 
   @ModifyArg(method = "onResolutionChanged",

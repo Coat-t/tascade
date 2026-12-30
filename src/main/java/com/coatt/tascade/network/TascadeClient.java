@@ -23,6 +23,7 @@ import com.coatt.tascade.screen.RejoinScreen;
 import com.coatt.tascade.screen.RunResultScreen;
 import com.coatt.tascade.screen.RunNoticeScreen;
 import com.coatt.tascade.screen.SeedChangeScreen;
+import com.coatt.tascade.screen.StartTransition;
 import com.coatt.tascade.screen.TascadeScreen;
 import com.coatt.tascade.sound.MatchSounds;
 import io.socket.client.Ack;
@@ -2149,6 +2150,7 @@ public class TascadeClient {
     // on the socket thread: the opponent's first progress can beat our next tick
     RunState.opponentWorldProgress = -1;
     MinecraftClient mc = MinecraftClient.getInstance();
+    if (!seedChange) StartTransition.start();
     pendingWorldStart.set(() -> {
       try {
         // the player left the room between the server's start and this tick
@@ -2272,7 +2274,12 @@ public class TascadeClient {
     StandardSettingsCompat.afterNewWorld(worldName);
   }
 
+  public boolean worldStartPending() {
+    return pendingWorldStart.get() != null;
+  }
+
   public void startPendingWorld() {
+    if (StartTransition.slidingIn()) return;
     Runnable start = pendingWorldStart.getAndSet(null);
     if (start != null) start.run();
   }
