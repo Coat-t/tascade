@@ -14,6 +14,7 @@ import com.coatt.tascade.network.RoomState;
 import com.coatt.tascade.screen.MainScreen;
 import com.coatt.tascade.screen.RoomLobbyScreen;
 import com.coatt.tascade.screen.RunNoticeScreen;
+import com.coatt.tascade.world.BackgroundSave;
 import com.coatt.tascade.world.RunWorldOpening;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.mojang.serialization.Lifecycle;
@@ -50,6 +51,25 @@ public abstract class MinecraftClientMixin {
           at = @At(value = "INVOKE", target = "Lnet/minecraft/world/SaveProperties;method_29588()Lcom/mojang/serialization/Lifecycle;"))
   private Lifecycle tascade$runWorldsAreStable(Lifecycle lifecycle) {
     return RunWorldOpening.active() ? Lifecycle.stable() : lifecycle;
+  }
+
+  @Inject(method = "startIntegratedServer(Ljava/lang/String;Lnet/minecraft/util/registry/RegistryTracker$Modifiable;"
+          + "Ljava/util/function/Function;Lcom/mojang/datafixers/util/Function4;ZLnet/minecraft/client/MinecraftClient$WorldLoadAction;)V",
+          at = @At("HEAD"))
+  private void tascade$finishSavingLastWorld(CallbackInfo ci) {
+    BackgroundSave.finishBeforeNewWorld((MinecraftClient) (Object) this);
+  }
+
+  @ModifyExpressionValue(method = "disconnect(Lnet/minecraft/client/gui/screen/Screen;)V",
+          at = @At(value = "INVOKE", target = "Lnet/minecraft/server/integrated/IntegratedServer;isStopping()Z"))
+  private boolean tascade$dontWaitForSave(boolean stopped) {
+    return stopped || BackgroundSave.running();
+  }
+
+  // before close, which shuts down the workers a save needs
+  @Inject(at = @At("HEAD"), method = "stop")
+  private void tascade$finishSavingBeforeClosing(CallbackInfo ci) {
+    BackgroundSave.finish();
   }
 
   @Inject(at = @At("TAIL"), method = "tick")

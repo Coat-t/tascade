@@ -6,6 +6,7 @@ import com.coatt.tascade.chat.MatchChatOverlay;
 import com.coatt.tascade.finish.RunFinish;
 import com.coatt.tascade.finish.RunSummary;
 import com.coatt.tascade.hud.RunLabels;
+import com.coatt.tascade.world.BackgroundSave;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.screen.TitleScreen;
@@ -48,10 +49,7 @@ abstract class ResultScreen extends TascadeScreen implements MatchChatDock {
 
     protected void leaveButtons(String back) {
         this.addButton(new ButtonWidget(LEFT, buttonY(), BUTTON_WIDTH, 20, new LiteralText(back), buttonWidget -> {
-            if (this.client.world != null) {
-                this.client.world.disconnect();
-                this.client.disconnect();
-            }
+            if (this.client.world != null) BackgroundSave.leaveWorld(this.client);
             this.client.openScreen(new TitleScreen());
         }));
         this.addButton(new ButtonWidget(LEFT + BUTTON_WIDTH + 6, buttonY(), BUTTON_WIDTH, 20, new LiteralText("Spectate"),

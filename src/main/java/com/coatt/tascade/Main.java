@@ -11,6 +11,7 @@ import com.coatt.tascade.network.RunState;
 import com.coatt.tascade.network.TascadeClient;
 import com.coatt.tascade.network.UpdateCheck;
 import com.coatt.tascade.replay.record.ReplayRecorder;
+import com.coatt.tascade.world.BackgroundSave;
 import com.coatt.tascade.world.RunWorldOpening;
 import com.coatt.tascade.world.WorldSeeds;
 import net.fabricmc.api.ModInitializer;
@@ -79,6 +80,7 @@ public class Main implements ModInitializer {
 		System.out.println("Loading Tascade");
 		TascadeClient.getInstance().connect();
 		Runtime.getRuntime().addShutdownHook(new Thread(() -> TascadeClient.getInstance().onGameClosing()));
+		Runtime.getRuntime().addShutdownHook(new Thread(BackgroundSave::finish));
 		UpdateCheck.start();
 		ModCheck.start();
 
