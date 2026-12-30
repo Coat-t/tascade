@@ -12,6 +12,7 @@ import com.coatt.tascade.integration.StandardSettingsCompat;
 import com.coatt.tascade.mixin.access.ServerPlayerEntityAccessor;
 import com.coatt.tascade.modifier.ModifierEffects;
 import com.coatt.tascade.modifier.RunModifiers;
+import com.coatt.tascade.replay.ReplayUploader;
 import com.coatt.tascade.replay.record.ReplayRecorder;
 import com.coatt.tascade.world.RunWorldOpening;
 import com.coatt.tascade.world.WorldSeeds;
@@ -63,6 +64,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -74,6 +76,7 @@ public class TascadeClient {
   private Socket socket;
   private static final String SERVER_URL = "https://tascadebackend-production.up.railway.app";
   private static final int API_TIMEOUT_MS = 8_000;
+  private static final long REQUEST_TIMEOUT_MS = 30_000;
   private static final String CONFIG_DIR = "config";
   private static final String CONFIG_FILE = "tascade.json";
 
@@ -249,6 +252,7 @@ public class TascadeClient {
           needsRequeue = false;
           rejoinQueue();
         }
+        ReplayUploader.uploadPending();
       } catch (Exception e) {
         e.printStackTrace();
       }
@@ -471,6 +475,7 @@ public class TascadeClient {
         } else {
           announceMatchResult(data, true);
         }
+        ReplayUploader.uploadPending();
       } catch (Exception e) {
         e.printStackTrace();
       }
@@ -524,6 +529,8 @@ public class TascadeClient {
         RunState.endRun();
         clearMenuCache();
         MinecraftClient.getInstance().execute(() -> RunFinish.soloRecorded(ppAwarded, newTotalPP));
+        ReplayRecorder.soloSaved(data.optString("runId", null), ppAwarded);
+        ReplayUploader.uploadPending();
       } catch (Exception e) {
         e.printStackTrace();
       }
@@ -2089,6 +2096,19 @@ public class TascadeClient {
 
   private static void clearMenuCache() {
     MinecraftClient.getInstance().execute(BackendCache::clear);
+  }
+
+  // null if there's no answer. not for the client or socket thread
+  public JSONObject requestBlocking(String event, JSONObject payload) {
+    if (socket == null || !socket.connected() || !authenticated) return null;
+    CompletableFuture<JSONObject> reply = new CompletableFuture<>();
+    socket.emit(event, new Object[]{payload}, args ->
+            reply.complete(args.length > 0 && args[0] instanceof JSONObject ? (JSONObject) args[0] : null));
+    try {
+      return reply.get(REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+    } catch (Exception e) {
+      return null;
+    }
   }
 
   private void request(String event, JSONObject payload, Consumer<JSONObject> onReply) {
