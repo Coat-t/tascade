@@ -372,7 +372,7 @@ public abstract class GameMenuScreenMixin extends Screen {
 
   @Unique
   private static String tascade$runButtonLabel() {
-    if (RunState.isSolo()) return RunState.soloSeedRequestedAtMs > 0 ? "Changing Seed..." : "Change Seed";
+    if (RunState.isSolo()) return tascade$soloSeedChanging() ? "Changing Seed..." : "Change Seed";
 
     if (RunState.pendingVote == RunState.Vote.DRAW) {
       if (RunState.voteAgreed) return "Draw Accepted";
@@ -386,8 +386,13 @@ public abstract class GameMenuScreenMixin extends Screen {
   }
 
   @Unique
+  private static boolean tascade$soloSeedChanging() {
+    return RunState.soloSeedRequestedAtMs > 0 || RunState.seedChangePending;
+  }
+
+  @Unique
   private static boolean tascade$runButtonWaiting() {
-    if (RunState.isSolo()) return RunState.soloSeedRequestedAtMs > 0;
+    if (RunState.isSolo()) return tascade$soloSeedChanging();
     return RunState.pendingVote != RunState.Vote.NONE && (RunState.pendingVoteIsMine || RunState.voteAgreed);
   }
 

@@ -232,7 +232,7 @@ public final class RunFinish {
                 && client.interactionManager.getCurrentGameMode() == GameMode.SPECTATOR;
     }
 
-    private static void makeSpectator(MinecraftClient client) {
+    public static void makeSpectator(MinecraftClient client) {
         if (spectating) return;
         IntegratedServer server = client.getServer();
         if (server == null || client.player == null) return;

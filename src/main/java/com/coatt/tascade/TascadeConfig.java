@@ -30,6 +30,9 @@ public final class TascadeConfig implements SpeedrunConfig {
     @Config.Category("matches")
     public boolean matchSounds = true;
 
+    @Config.Category("matches")
+    public boolean spectateOnSeedChange = true;
+
     @Config.Category("runs")
     public boolean cheats = false;
 
@@ -128,6 +131,10 @@ public final class TascadeConfig implements SpeedrunConfig {
 
     public static boolean matchSounds() {
         return instance == null || instance.matchSounds;
+    }
+
+    public static boolean spectateOnSeedChange() {
+        return instance == null || instance.spectateOnSeedChange;
     }
 
     public static boolean cheats() {

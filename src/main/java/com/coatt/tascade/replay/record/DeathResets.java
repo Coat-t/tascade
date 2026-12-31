@@ -21,7 +21,7 @@ public final class DeathResets {
         latest.put(player.getUuid(), hasActiveRespawnPoint(player));
         if (!isHost(player)) return;
         unsentRta = RunState.isRanked() && !RunState.waitingForRaceStart
-                && !TascadeClient.getInstance().worldStartPending() ? Main.runRta() : -1;
+                && !TascadeClient.getInstance().leavingWorld() ? Main.runRta() : -1;
     }
 
     public static void respawned(ServerPlayerEntity player, boolean atRespawnPoint) {
