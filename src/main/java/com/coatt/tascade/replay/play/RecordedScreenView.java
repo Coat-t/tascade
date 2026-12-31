@@ -27,7 +27,9 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.registry.Registry;
 import org.lwjgl.opengl.GL11;
 
-final class RecordedScreenView {
+final class RecordedScreenView extends DrawableHelper {
+    private static final int LABEL_BACKGROUND = 0x60101010;
+
     private static boolean capturing;
     private static Screen captured;
 
@@ -83,6 +85,7 @@ final class RecordedScreenView {
         RenderSystem.translatef(offsetX, offsetY, 0);
         RenderSystem.scalef(scale, scale, 1);
         try {
+            coverEdges(matrices, recordedWidth, recordedHeight, (int) Math.ceil(offsetX / scale), (int) Math.ceil(offsetY / scale));
             if (screen instanceof HandledScreen) {
                 HandledScreen<?> handled = (HandledScreen<?>) screen;
                 fill(handled.getScreenHandler(), state);
@@ -116,6 +119,21 @@ final class RecordedScreenView {
             if (slot.inventory != own) slot.setStack(open && i < state.slots.length ? state.slots[i] : ItemStack.EMPTY);
         }
         if (own != null) own.setCursorStack(ItemStack.EMPTY);
+    }
+
+    // a window of another shape than theirs has room left beside their screen, which their screen's background doesn't reach
+    private void coverEdges(MatrixStack matrices, int width, int height, int besides, int above) {
+        // the same as vanilla's backgrounds
+        int top = screen instanceof DeathScreen ? 0x60500000 : screen != null ? 0xC0101010 : LABEL_BACKGROUND;
+        int bottom = screen instanceof DeathScreen ? 0xA0803030 : screen != null ? 0xD0101010 : LABEL_BACKGROUND;
+        if (besides > 0) {
+            fillGradient(matrices, -besides, 0, 0, height, top, bottom);
+            fillGradient(matrices, width, 0, width + besides, height, top, bottom);
+        }
+        if (above > 0) {
+            fill(matrices, 0, -above, width, 0, top);
+            fill(matrices, 0, height, width, height + above, bottom);
+        }
     }
 
     private Screen build(RecordCodec.ScreenInfo info) {
@@ -210,7 +228,7 @@ final class RecordedScreenView {
     }
 
     private void drawLabel(MatrixStack matrices, RecordCodec.ScreenInfo info, int width, int height) {
-        DrawableHelper.fill(matrices, 0, 0, width, height, 0x60101010);
+        DrawableHelper.fill(matrices, 0, 0, width, height, LABEL_BACKGROUND);
         String label = ReplayScreens.label(info.type);
         int y = height / 2 - 10;
         client.textRenderer.drawWithShadow(matrices, label, width / 2f - client.textRenderer.getWidth(label) / 2f, y, Colors.TEXT);
