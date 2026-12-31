@@ -250,6 +250,33 @@ final class ReplayWorld {
         client.getToastManager().clear();
     }
 
+    void clear() {
+        for (long key : chunkBase.keySet().toLongArray()) unloadChunk(key);
+        if (client.world != null) for (int id : entities.keySet().toIntArray()) client.world.removeEntity(id);
+        entities.clear();
+        client.inGameHud.getBossBarHud().clear();
+        segment = null;
+        finishLight();
+    }
+
+    // light of unloaded chunks is only let go of here, and loading them again before that fails
+    private void finishLight() {
+        if (client.world != null) client.world.getChunkManager().getLightingProvider().doLightUpdates(Integer.MAX_VALUE, true, true);
+    }
+
+    // after something else had the world, which it has emptied
+    void restore(int target) {
+        finishLight();
+        if (client.world != null) client.world.getChunkManager().updateLoadDistance(index.maxLoadDistance);
+        try {
+            rebuild(target);
+        } catch (Exception e) {
+            LOGGER.error("Couldn't rebuild the replay world", e);
+        }
+        cursor = target;
+        client.getToastManager().clear();
+    }
+
     private void rebuild(int target) throws IOException {
         ReplayIndex.Segment targetSegment = index.segmentAt(target);
         if (targetSegment == null) return;
@@ -579,6 +606,10 @@ final class ReplayWorld {
         } catch (Exception e) {
             reportFailure(index.type(i), e);
         }
+    }
+
+    void applyFromOther(Packet<?> packet) {
+        applyPacket(packet);
     }
 
     @SuppressWarnings("unchecked")

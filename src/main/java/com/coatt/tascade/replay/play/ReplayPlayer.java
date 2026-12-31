@@ -4,6 +4,7 @@ import com.coatt.tascade.Colors;
 import com.coatt.tascade.TascadeConfig;
 import com.coatt.tascade.hud.RunLabels;
 import com.coatt.tascade.mixin.access.ChatHudInvoker;
+import com.coatt.tascade.network.RoomState;
 import com.coatt.tascade.replay.RecordCodec;
 import com.coatt.tascade.replay.gui.Icon;
 import com.coatt.tascade.replay.gui.ReplayControlScreen;
@@ -54,6 +55,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 // the world only ticks on the replay's clock, so pausing freezes it and speed-ups run it faster
 public final class ReplayPlayer {
@@ -62,6 +64,7 @@ public final class ReplayPlayer {
     public static final double[] SPEEDS = {0.1, 0.25, 0.5, 1, 2, 4, 8, 16};
     private static final int NORMAL_SPEED = 3;
     public static final int MAX_GUI_SCALE = 3;
+    private static final double GHOST_CAMERA_DISTANCE = 5;
 
     private static ReplayPlayer active;
     private static volatile ClientConnection activeConnection;
@@ -76,6 +79,14 @@ public final class ReplayPlayer {
     private final ReplayWorld world;
     private final RunnerView view;
     private final RecordedScreenView screenView;
+    // null when watching one replay
+    private final Companion companion;
+    // made the first time it's opened
+    private GhostWorld ghostWorld;
+    private boolean ghosts;
+    // whom the ghost view's camera jumps to and changes dimension with
+    private boolean ghostOther;
+    private boolean enteringGhostWorld;
     private final Screen exitScreen;
     private final List<Marker> markers;
     private final List<Band> bands;
@@ -147,12 +158,14 @@ public final class ReplayPlayer {
         }
     }
 
-    private ReplayPlayer(MinecraftClient client, ReplayFile file, ReplayIndex index, Screen exitScreen) {
+    // the other recording is null when watching one replay
+    private ReplayPlayer(MinecraftClient client, ReplayFile file, ReplayIndex index, ReplayFile otherFile,
+            ReplayIndex otherIndex, Screen exitScreen) {
         this.client = client;
         this.file = file;
         this.index = index;
         this.tracks = index.tracks;
-        this.meta = file.complete || index.tracks.streamMeta == null ? file.meta : index.tracks.streamMeta;
+        this.meta = metaOf(file, index);
         this.path = file.path;
         this.exitScreen = exitScreen;
         this.duration = Math.max(index.duration, 1);
@@ -169,13 +182,7 @@ public final class ReplayPlayer {
         this.markers = buildMarkers();
         this.bands = buildBands();
 
-        UUID uuid;
-        try {
-            uuid = UUID.fromString(meta.optString("playerUuid", ""));
-        } catch (IllegalArgumentException e) {
-            uuid = UUID.nameUUIDFromBytes(("OfflinePlayer:" + meta.optString("playerName", "Runner")).getBytes());
-        }
-        GameProfile profile = new GameProfile(uuid, meta.optString("playerName", "Runner"));
+        GameProfile profile = profileOf(meta);
 
         this.connection = new ClientConnection(NetworkSide.CLIENTBOUND);
         EmbeddedChannel channel = new EmbeddedChannel(new ChannelOutboundHandlerAdapter() {
@@ -191,11 +198,51 @@ public final class ReplayPlayer {
         this.world = new ReplayWorld(this, index, client, handler);
         this.view = new RunnerView(this, client, tracks, profile, index.selfId);
         this.screenView = new RecordedScreenView(client);
+
+        Integer ownStart = raceOffset(meta, tracks);
+        Integer otherStart = otherIndex != null ? raceOffset(metaOf(otherFile, otherIndex), otherIndex.tracks) : null;
+        this.companion = ownStart != null && otherStart != null
+                ? new Companion(client, otherFile, otherIndex, otherStart - ownStart) : null;
+    }
+
+    static JSONObject metaOf(ReplayFile file, ReplayIndex index) {
+        return file.complete || index.tracks.streamMeta == null ? file.meta : index.tracks.streamMeta;
+    }
+
+    static GameProfile profileOf(JSONObject meta) {
+        String name = meta.optString("playerName", "Runner");
+        UUID uuid;
+        try {
+            uuid = UUID.fromString(meta.optString("playerUuid", ""));
+        } catch (IllegalArgumentException e) {
+            uuid = UUID.nameUUIDFromBytes(("OfflinePlayer:" + name).getBytes());
+        }
+        return new GameProfile(uuid, name);
+    }
+
+    // when the race started by the recording's clock, negative if it was already on. null if there's no telling
+    private static Integer raceOffset(JSONObject meta, Tracks tracks) {
+        if (meta.has("raceStartMs")) return meta.optInt("raceStartMs");
+        if (meta.has("raceOffsetMs")) return meta.optInt("raceOffsetMs");
+        for (Tracks.Marker marker : tracks.markers) {
+            if ("race_start".equals(marker.type)) return marker.time;
+            long rta = marker.extra.optLong("rta", -1);
+            if (rta >= 0 && ("split".equals(marker.type) || "goal".equals(marker.type))) return (int) (marker.time - rta);
+        }
+        return null;
     }
 
     // opening and closing
 
-    public static void open(MinecraftClient client, Path path, Screen parent) {
+    // why a replay can't be watched right now, or null
+    public static String watchBlocked(MinecraftClient client) {
+        if (client.world != null) return "Leave the world to watch a replay.";
+        if (RoomState.inRoom()) return "Leave the custom room to watch a replay.";
+        return null;
+    }
+
+    // with the other player's replay of the same match, or null
+    public static void open(MinecraftClient client, Path path, Path otherPath, Screen parent) {
         // blocks can't be drawn until their models have loaded
         if (client.world != null || active != null || client.getOverlay() != null) return;
         ReplayLoadingScreen loading = new ReplayLoadingScreen(parent);
@@ -203,19 +250,28 @@ public final class ReplayPlayer {
         Thread loader = new Thread(() -> {
             ReplayFile file = null;
             try {
+                float share = otherPath != null ? 0.5f : 1f;
                 file = ReplayFile.open(path);
                 ReplayFile opened = file;
-                ReplayIndex index = ReplayIndex.build(file, loading::setProgress);
-                if (index.segments.isEmpty()) throw new IOException("The recording has no world in it");
-                client.execute(() -> start(client, opened, index, parent, loading));
-            } catch (Throwable t) {
-                LOGGER.error("Couldn't open replay {}", path, t);
-                if (file != null) {
+                ReplayIndex index = load(file, progress -> loading.setProgress(progress * share));
+                ReplayFile otherFile = null;
+                ReplayIndex otherIndex = null;
+                if (otherPath != null) {
                     try {
-                        file.close();
-                    } catch (IOException ignored) {
+                        otherFile = ReplayFile.open(otherPath);
+                        otherIndex = load(otherFile, progress -> loading.setProgress(share + progress * share));
+                    } catch (IOException | RuntimeException e) {
+                        LOGGER.warn("Couldn't open the other player's replay {}", otherPath, e);
+                        close(otherFile);
+                        otherFile = null;
                     }
                 }
+                ReplayFile otherOpened = otherFile;
+                ReplayIndex other = otherIndex;
+                client.execute(() -> start(client, opened, index, otherOpened, other, parent, loading));
+            } catch (Throwable t) {
+                LOGGER.error("Couldn't open replay {}", path, t);
+                close(file);
                 String message = t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName();
                 client.execute(() -> loading.fail(message));
             }
@@ -224,20 +280,35 @@ public final class ReplayPlayer {
         loader.start();
     }
 
-    private static void start(MinecraftClient client, ReplayFile file, ReplayIndex index, Screen parent, ReplayLoadingScreen loading) {
+    private static ReplayIndex load(ReplayFile file, Consumer<Float> progress) throws IOException {
+        ReplayIndex index = ReplayIndex.build(file, progress);
+        if (index.segments.isEmpty()) throw new IOException("The recording has no world in it");
+        return index;
+    }
+
+    private static void close(ReplayFile file) {
+        if (file == null) return;
+        try {
+            file.close();
+        } catch (IOException ignored) {
+        }
+    }
+
+    private static void start(MinecraftClient client, ReplayFile file, ReplayIndex index, ReplayFile otherFile,
+            ReplayIndex otherIndex, Screen parent, ReplayLoadingScreen loading) {
         if (client.currentScreen != loading || client.world != null) {
-            try {
-                file.close();
-            } catch (IOException ignored) {
-            }
+            close(file);
+            close(otherFile);
             return;
         }
-        ReplayPlayer player = new ReplayPlayer(client, file, index, parent);
+        ReplayPlayer player = new ReplayPlayer(client, file, index, otherFile, otherIndex, parent);
+        if (player.companion == null) close(otherFile);
         active = player;
         activeConnection = player.connection;
         try {
             int startAt = player.raceStart >= 0 ? Math.max(0, player.raceStart - 1000) : 0;
             player.world.applyUpTo(Math.max(0, index.indexAt(startAt)), false, false);
+            if (player.companion != null) player.companion.addToPlayerList(player.world);
             player.time = startAt;
             player.nextTickTime = (startAt / 50) * 50 + 50;
             player.afterSeek();
@@ -265,10 +336,8 @@ public final class ReplayPlayer {
         updateGuiScale(player.client);
         player.view.restoreSettings();
         player.screenView.reset();
-        try {
-            player.file.close();
-        } catch (IOException ignored) {
-        }
+        close(player.file);
+        if (player.companion != null) close(player.companion.file);
     }
 
     private static void updateGuiScale(MinecraftClient client) {
@@ -339,12 +408,13 @@ public final class ReplayPlayer {
     }
 
     public static boolean hidesNameTag(Entity entity) {
-        return active != null && active.pov && entity == active.view.runner;
+        return active != null && active.pov && entity == active.view.runner();
     }
 
     public static boolean hidesEntity(Entity entity) {
         if (active == null) return false;
-        return entity instanceof CameraEntity || active.view.hides(entity);
+        return entity instanceof CameraEntity || active.view.hides(entity)
+                || active.companion != null && active.pov && active.companion.isInTheWay(entity);
     }
 
     public static void renderHud(MatrixStack matrices, float delta) {
@@ -390,6 +460,7 @@ public final class ReplayPlayer {
                 }
                 advance(target);
             }
+            if (ghosts) updateGhostWorld();
             view.frame(realMs);
         } catch (Exception e) {
             LOGGER.error("Replay frame failed", e);
@@ -419,7 +490,7 @@ public final class ReplayPlayer {
 
     private void applyUpTo(double t, boolean live) {
         int target = index.indexAt((int) Math.floor(t));
-        world.applyUpTo(target, live, soundsOn);
+        if (!ghosts) world.applyUpTo(target, live, soundsOn);
         clientEvents(t, live);
     }
 
@@ -429,12 +500,13 @@ public final class ReplayPlayer {
             if (live) view.swing(tracks.swings.get(swingCursor));
             swingCursor++;
         }
+        if (companion != null) companion.swings(t, live);
         while (soundCursor < tracks.sounds.size() && tracks.sounds.time(soundCursor) <= t) {
-            if (soundsOn) playRecorded(tracks.sounds.get(soundCursor));
+            if (soundsOn && !ghosts) playRecorded(tracks.sounds.get(soundCursor));
             soundCursor++;
         }
         while (particleCursor < tracks.blockParticles.size() && tracks.blockParticles.time(particleCursor) <= t) {
-            if (live) showRecorded(tracks.blockParticles.get(particleCursor));
+            if (live && !ghosts) showRecorded(tracks.blockParticles.get(particleCursor));
             particleCursor++;
         }
         while (clearCursor < tracks.chatClears.size() && tracks.chatClears.time(clearCursor) <= t) {
@@ -500,12 +572,14 @@ public final class ReplayPlayer {
         ClientWorld clientWorld = client.world;
         if (clientWorld == null) return;
         view.beforeWorldTick(tickTime);
+        if (companion != null) companion.beforeWorldTick(tickTime);
         client.inGameHud.tick();
         client.gameRenderer.tick();
         client.worldRenderer.tick();
         if (clientWorld.getLightningTicksLeft() > 0) clientWorld.setLightningTicksLeft(clientWorld.getLightningTicksLeft() - 1);
         clientWorld.tickEntities();
         view.afterEntitiesTick(tickTime);
+        if (companion != null) companion.afterEntitiesTick(tickTime);
         client.getTextureManager().tick();
         client.getSoundManager().tick(false);
         clientWorld.tick(() -> true);
@@ -595,10 +669,11 @@ public final class ReplayPlayer {
     private void seekInternal(double t) {
         t = MathHelper.clamp(t, 0, duration);
         int target = Math.max(0, index.indexAt((int) Math.floor(t)));
-        world.seekTo(target);
+        if (!ghosts) world.seekTo(target);
         time = t;
         nextTickTime = (int) Math.floor(t / 50) * 50 + 50;
         tickDelta = (float) MathHelper.clamp((t - (nextTickTime - 50)) / 50.0, 0, 1);
+        if (ghosts) updateGhostWorld();
         afterSeek();
     }
 
@@ -617,11 +692,18 @@ public final class ReplayPlayer {
         if (message != null && time - tracks.actionBar.time(actionBarCursor - 1) < 2000) {
             client.inGameHud.setOverlayMessage(message.text, message.tinted);
         }
+        if (companion != null) companion.snap(time);
         view.snap(time);
+        refreshBrightness();
+    }
+
+    // otherwise only done by ticks, which a paused replay has none of
+    private void refreshBrightness() {
+        client.gameRenderer.getLightmapTextureManager().tick();
     }
 
     private void restoreCrack() {
-        if (client.world == null) return;
+        if (client.world == null || ghosts) return;
         for (int i = particleCursor - 1; i >= 0; i--) {
             long[] record = tracks.blockParticles.get(i);
             if (record[0] != RecordCodec.PARTICLES_CRACK) continue;
@@ -662,11 +744,172 @@ public final class ReplayPlayer {
     }
 
     public void togglePov() {
+        if (ghosts) closeGhosts();
         pov = !pov;
         view.restoreSettings();
         if (!pov) screenView.reset();
         view.snap(time);
-        action(pov ? "Runner's view" : "Free camera");
+        refreshBrightness();
+        action(pov ? viewLabel() : "Free camera");
+    }
+
+    // both players in the untouched world, without mobs
+    public void toggleGhosts() {
+        if (companion == null) return;
+        if (ghosts) {
+            closeGhosts();
+            action("Free camera");
+            return;
+        }
+        boolean wasPov = pov;
+        pov = false;
+        view.restoreSettings();
+        screenView.reset();
+        ghosts = true;
+        ghostOther = false;
+        world.clear();
+        client.getSoundManager().stopAll();
+        client.particleManager.setWorld(client.world);
+        if (ghostWorld == null) ghostWorld = new GhostWorld(client, world, index, companion);
+        ghostWorld.reset();
+        setOutlines(true);
+        if (wasPov) jumpToGhost();
+        updateGhostWorld();
+        refreshBrightness();
+        action("Ghost view");
+    }
+
+    private void closeGhosts() {
+        ghosts = false;
+        ghostWorld.unload();
+        setOutlines(false);
+        world.restore(Math.max(0, index.indexAt((int) time)));
+        afterSeek();
+    }
+
+    private void setOutlines(boolean outlined) {
+        view.outline(outlined);
+        companion.outline(outlined);
+        view.snap(time);
+        companion.snap(time);
+    }
+
+    private void updateGhostWorld() {
+        // joining a world draws a frame halfway through, which comes back here
+        if (enteringGhostWorld) return;
+        RegistryKey<World> dimension = ghostOther ? companion.dimensionAt(time) : index.dimensionAt(time);
+        if (client.world != null && dimension != null && !dimension.equals(client.world.getRegistryKey())) {
+            enteringGhostWorld = true;
+            try {
+                ghostWorld.enter(dimension);
+            } finally {
+                enteringGhostWorld = false;
+            }
+            onNewWorld();
+            jumpToGhost();
+            companion.snap(time);
+            view.snap(time);
+            refreshBrightness();
+        }
+        ghostWorld.loadAroundCamera();
+    }
+
+    // a few blocks behind and above them
+    private void jumpToGhost() {
+        double[] at = new double[7];
+        int found = ghostOther ? companion.index.playerAt(time + companion.offset, at) : index.playerAt(time, at);
+        if (found < 0 || !(client.player instanceof CameraEntity)) return;
+        double yaw = Math.toRadians(at[3]);
+        ((CameraEntity) client.player).place(at[0] + Math.sin(yaw) * GHOST_CAMERA_DISTANCE, at[1] + GHOST_CAMERA_DISTANCE / 2,
+                at[2] - Math.cos(yaw) * GHOST_CAMERA_DISTANCE, (float) at[3], 20);
+    }
+
+    boolean isRunnerHere(double t) {
+        return !ghosts || client.world != null && client.world.getRegistryKey().equals(index.dimensionAt(t));
+    }
+
+    public boolean showsGhosts() {
+        return ghosts;
+    }
+
+    public String modeLabel() {
+        return pov ? viewLabel() : ghosts ? "Ghost view" : "Free camera";
+    }
+
+    // names the player only when there are two
+    public String viewLabel() {
+        return companion != null ? meta.optString("playerName", "Runner") + "'s view" : "Runner's view";
+    }
+
+    public boolean hasOther() {
+        return companion != null;
+    }
+
+    public String otherName() {
+        return ghosts && ghostOther ? meta.optString("playerName", "Runner") : companion.name();
+    }
+
+    public String watchedUuid() {
+        return (ghosts && ghostOther ? companion.meta : meta).optString("playerUuid");
+    }
+
+    // where the other player is, for the info panel
+    public String otherStatus() {
+        RegistryKey<World> dimension = ghosts && ghostOther ? index.dimensionAt(time) : companion.dimensionAt(time);
+        return otherName() + ": " + (dimension == null ? "not in the race" : dimensionName(dimension));
+    }
+
+    // the other replay becomes the watched one, at the same moment of the race
+    public void switchPlayer() {
+        if (companion == null) return;
+        if (ghosts) {
+            ghostOther = !ghostOther;
+            updateGhostWorld();
+            jumpToGhost();
+            if (client.currentScreen instanceof ReplayControlScreen) client.openScreen(new ReplayControlScreen(this, false));
+            action("Jumped to " + (ghostOther ? companion.meta : meta).optString("playerName", "Runner"));
+            return;
+        }
+        double target = MathHelper.clamp(time + companion.offset, 0, companion.index.duration);
+        view.restoreSettings();
+        screenView.reset();
+        saveCamera();
+        RegistryKey<World> dimension = client.world != null ? client.world.getRegistryKey() : null;
+
+        ReplayPlayer other = new ReplayPlayer(client, companion.file, companion.index, file, index, exitScreen);
+        other.playing = playing && target < other.duration;
+        other.speedIndex = speedIndex;
+        other.pov = pov;
+        other.runnerSettings = runnerSettings;
+        other.overlayShown = overlayShown;
+        active = other;
+        activeConnection = other.connection;
+        // or the join would keep the camera, and with it the connection, of the replay being left
+        client.player = null;
+        try {
+            other.world.applyUpTo(other.index.segments.get(0).start, false, false);
+            other.seek(target);
+            other.companion.addToPlayerList(other.world);
+            if (!pov && client.world != null && client.world.getRegistryKey().equals(dimension)) {
+                other.keepCamera(this);
+            }
+        } catch (RuntimeException e) {
+            LOGGER.error("Couldn't switch to the other replay", e);
+            other.exit();
+            return;
+        }
+        if (client.currentScreen instanceof ReplayControlScreen) client.openScreen(new ReplayControlScreen(other, false));
+        other.action(other.pov ? other.viewLabel() : "Following " + other.meta.optString("playerName", "Runner"));
+    }
+
+    private void keepCamera(ReplayPlayer from) {
+        savedX = from.savedX;
+        savedY = from.savedY;
+        savedZ = from.savedZ;
+        savedYaw = from.savedYaw;
+        savedPitch = from.savedPitch;
+        cameraSaved = true;
+        restoreCamera();
     }
 
     public boolean isPov() {
@@ -741,6 +984,7 @@ public final class ReplayPlayer {
 
     void onNewWorld() {
         view.onNewWorld();
+        if (companion != null) companion.onNewWorld();
         screenView.reset();
     }
 
@@ -828,21 +1072,21 @@ public final class ReplayPlayer {
             double end = i + 1 < index.segments.size() ? index.time[index.segments.get(i + 1).start] : duration;
             RegistryKey<World> dimension = segment.dimension;
             int color;
-            String name;
             if (World.NETHER.equals(dimension)) {
                 color = Colors.alpha(Colors.NETHER, 0x60);
-                name = "Nether";
             } else if (World.END.equals(dimension)) {
                 // any fainter and it turns olive instead of end stone
                 color = Colors.alpha(Colors.END, 0xC0);
-                name = "End";
             } else {
                 color = Colors.alpha(Colors.OVERWORLD, 0x60);
-                name = "Overworld";
             }
-            list.add(new Band(start, end, color, name));
+            list.add(new Band(start, end, color, dimensionName(dimension)));
         }
         return Collections.unmodifiableList(list);
+    }
+
+    private static String dimensionName(RegistryKey<World> dimension) {
+        return World.NETHER.equals(dimension) ? "Nether" : World.END.equals(dimension) ? "End" : "Overworld";
     }
 
     private static String titleCase(String snakeCase) {
@@ -873,6 +1117,8 @@ public final class ReplayPlayer {
             case GLFW.GLFW_KEY_HOME: case GLFW.GLFW_KEY_END: case GLFW.GLFW_KEY_V: case GLFW.GLFW_KEY_H:
             case GLFW.GLFW_KEY_O: case GLFW.GLFW_KEY_G: case GLFW.GLFW_KEY_COMMA: case GLFW.GLFW_KEY_PERIOD:
                 return true;
+            case GLFW.GLFW_KEY_TAB: case GLFW.GLFW_KEY_B:
+                return companion != null;
             case GLFW.GLFW_KEY_SPACE:
                 return pov;
             default:
@@ -929,6 +1175,14 @@ public final class ReplayPlayer {
                 return true;
             case GLFW.GLFW_KEY_V:
                 if (!repeat) togglePov();
+                return true;
+            case GLFW.GLFW_KEY_TAB:
+                if (companion == null) return false;
+                if (!repeat) switchPlayer();
+                return true;
+            case GLFW.GLFW_KEY_B:
+                if (companion == null) return false;
+                if (!repeat) toggleGhosts();
                 return true;
             case GLFW.GLFW_KEY_H:
                 if (!repeat) toggleOverlay();

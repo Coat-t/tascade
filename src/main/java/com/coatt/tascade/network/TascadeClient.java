@@ -51,6 +51,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
@@ -2116,11 +2117,17 @@ public class TascadeClient {
     request.start();
   }
 
-  private static JSONObject fetchApi(String path) {
+  public static HttpURLConnection openApi(String path) throws IOException {
+    HttpURLConnection connection = (HttpURLConnection) new URL(SERVER_URL + path).openConnection();
+    connection.setConnectTimeout(API_TIMEOUT_MS);
+    connection.setReadTimeout(API_TIMEOUT_MS);
+    return connection;
+  }
+
+  // blocks, so not for the game's threads
+  public static JSONObject fetchApi(String path) {
     try {
-      HttpURLConnection connection = (HttpURLConnection) new URL(SERVER_URL + path).openConnection();
-      connection.setConnectTimeout(API_TIMEOUT_MS);
-      connection.setReadTimeout(API_TIMEOUT_MS);
+      HttpURLConnection connection = openApi(path);
       connection.setRequestProperty("Accept", "application/json");
       int status = connection.getResponseCode();
       InputStream in = status >= 400 ? connection.getErrorStream() : connection.getInputStream();

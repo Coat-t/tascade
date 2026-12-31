@@ -32,6 +32,37 @@ public final class ReplayStorage {
         return path;
     }
 
+    // stamped like recordings, by when it was played
+    static Path downloadPath(JSONObject meta) {
+        String stamp = new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.ROOT).format(new Date(meta.optLong("startedAt")));
+        String player = meta.optString("playerName").replaceAll("[^A-Za-z0-9_]", "");
+        if (player.length() > 16) player = player.substring(0, 16);
+        return directory().resolve(stamp + "_" + (isRanked(meta) ? "ranked" : "solo") + "_" + player + ReplayFormat.EXTENSION);
+    }
+
+    private static boolean isRanked(JSONObject meta) {
+        return "RANKED".equals(meta.optString("mode"));
+    }
+
+    // a match can leave several, one for each seed. only the last was played to the end
+    static boolean isFinishedMatch(JSONObject meta) {
+        if (!isRanked(meta) || !meta.has("matchId") || meta.optBoolean("forfeit")) return false;
+        String outcome = meta.optString("outcome");
+        return "VICTORY".equals(outcome) || "DEFEAT".equals(outcome);
+    }
+
+    static boolean isOf(JSONObject meta, boolean ranked, String gameId, String playerUuid) {
+        if (!playerUuid.equalsIgnoreCase(meta.optString("playerUuid"))) return false;
+        return ranked ? isFinishedMatch(meta) && gameId.equalsIgnoreCase(meta.optString("matchId"))
+                : !isRanked(meta) && gameId.equalsIgnoreCase(meta.optString("runId"));
+    }
+
+    // null if it isn't here
+    public static Path find(List<Entry> entries, boolean ranked, String gameId, String playerUuid) {
+        for (Entry entry : entries) if (entry.complete && isOf(entry.meta, ranked, gameId, playerUuid)) return entry.path;
+        return null;
+    }
+
     public static final class Entry {
         public final Path path;
         public final long sizeBytes;
@@ -45,6 +76,15 @@ public final class ReplayStorage {
             this.modifiedMs = modifiedMs;
             this.meta = meta != null ? meta : started != null ? started : new JSONObject();
             this.complete = meta != null;
+        }
+
+        public boolean hasOpponent() {
+            return complete && isFinishedMatch(meta) && !meta.optString("opponentUuid").isEmpty();
+        }
+
+        // the other player's replay of the same match, null if it isn't here
+        public Path opponentReplay(List<Entry> entries) {
+            return hasOpponent() ? find(entries, true, meta.optString("matchId"), meta.optString("opponentUuid")) : null;
         }
     }
 
@@ -63,7 +103,7 @@ public final class ReplayStorage {
                     JSONObject meta = partial ? null : ReplayFile.readMeta(path);
                     JSONObject started = meta == null ? ReplayFile.readStreamMeta(path) : null;
                     entries.add(new Entry(path, Files.size(path), modified, meta, started));
-                } catch (IOException ignored) {
+                } catch (IOException | RuntimeException ignored) {
                 }
             }
         } catch (IOException ignored) {

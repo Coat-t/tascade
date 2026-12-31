@@ -44,10 +44,6 @@ public abstract class BackendScreen extends TascadeScreen {
         return null;
     }
 
-    protected boolean unchanging() {
-        return false;
-    }
-
     protected Text heading() {
         return this.title;
     }
@@ -72,7 +68,7 @@ public abstract class BackendScreen extends TascadeScreen {
         BackendCache.Answer cached = key != null ? BackendCache.get(key) : null;
         if (cached != null) {
             answer.accept(cached.data);
-            if (cached.isFresh() || unchanging()) return;
+            if (cached.isFresh()) return;
         }
         int clears = BackendCache.clears();
         send(fresh -> {
