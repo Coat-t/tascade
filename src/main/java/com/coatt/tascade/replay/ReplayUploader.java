@@ -66,15 +66,9 @@ public final class ReplayUploader {
             // the folder can hold other players' replays too
             if (me == null || !me.equalsIgnoreCase(meta.optString("playerUuid"))) continue;
             if (meta.optBoolean(UPLOADED) || refused.contains(entry.path)) continue;
-            if (isFinishedMatch(meta) || isShortSolo(meta)) pending.add(entry);
+            if (ReplayStorage.isFinishedMatch(meta) || isShortSolo(meta)) pending.add(entry);
         }
         return pending;
-    }
-
-    private static boolean isFinishedMatch(JSONObject meta) {
-        if (!"RANKED".equals(meta.optString("mode")) || !meta.has("matchId") || meta.optBoolean("forfeit")) return false;
-        String outcome = meta.optString("outcome");
-        return "VICTORY".equals(outcome) || "DEFEAT".equals(outcome);
     }
 
     // only finished ones have an id

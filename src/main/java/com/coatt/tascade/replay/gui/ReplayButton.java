@@ -1,6 +1,7 @@
 package com.coatt.tascade.replay.gui;
 
 import com.coatt.tascade.Colors;
+import com.coatt.tascade.screen.PlayerHeads;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.widget.ButtonWidget;
@@ -10,8 +11,12 @@ import net.minecraft.text.LiteralText;
 final class ReplayButton extends ButtonWidget {
     private static final int LABEL_GAP = 4;
     private static final float DIMMED_BRIGHTNESS = 0.6f;
+    // as in the skin, so the pixels stay even
+    private static final int FACE_SIZE = 8;
 
     Icon icon;
+    // a player's UUID, their face is drawn instead of an icon
+    private String face;
     // shows a toggle is off when there is no label to say so
     boolean dimmed;
     // shown in the tooltip, null when it has none
@@ -24,6 +29,12 @@ final class ReplayButton extends ButtonWidget {
         this.icon = icon;
         this.key = key;
         this.labeled = false;
+    }
+
+    static ReplayButton face(int x, int y, String playerUuid, String message, String key, PressAction onPress) {
+        ReplayButton button = new ReplayButton(x, y, null, message, key, onPress);
+        button.face = playerUuid;
+        return button;
     }
 
     // the icon can be null
@@ -41,6 +52,11 @@ final class ReplayButton extends ButtonWidget {
             fill(matrices, this.x, this.y, this.x + this.width, this.y + this.height, Colors.HOVER);
         }
         drawOutline(matrices);
+
+        if (face != null) {
+            PlayerHeads.draw(matrices, face, this.x + (this.width - FACE_SIZE) / 2, this.y + (this.height - FACE_SIZE) / 2, FACE_SIZE);
+            return;
+        }
 
         TextRenderer text = MinecraftClient.getInstance().textRenderer;
         int labelOffset = icon != null ? icon.width + LABEL_GAP : 0;

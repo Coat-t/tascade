@@ -27,6 +27,7 @@ public final class ReplayIndex {
     static final int CATEGORY_MASK = 0x1F;
     static final int FULL_CHUNK = 0x20;
     private static final int ARRIVAL_WAIT_MS = 30_000;
+    private static final int MAX_LOAD_DISTANCE = 64;
 
     final ReplayFile file;
     final Tracks tracks = new Tracks();
@@ -233,7 +234,7 @@ public final class ReplayIndex {
                     GameJoinS2CPacket join = (GameJoinS2CPacket) decode(id, data, fieldsOffset, fieldsLength);
                     selfId = join.getEntityId();
                     awaitingArrival = cursor.time;
-                    maxLoadDistance = Math.max(maxLoadDistance, join.getChunkLoadDistance());
+                    maxLoadDistance = Math.min(MAX_LOAD_DISTANCE, Math.max(maxLoadDistance, join.getChunkLoadDistance()));
                     closeSegment(i);
                     segments.add(new Segment(i, join.getDimensionId(), new PlayerRespawnS2CPacket(join.method_29444(),
                             join.getDimensionId(), join.getSha256Seed(), join.getGameMode(), join.method_30116(),
@@ -307,7 +308,7 @@ public final class ReplayIndex {
                 }
                 case PacketTypes.LATEST: {
                     if (type == ChunkLoadDistanceS2CPacket.class) {
-                        maxLoadDistance = Math.max(maxLoadDistance, new ByteReader(data, fieldsOffset).readVarInt());
+                        maxLoadDistance = Math.min(MAX_LOAD_DISTANCE, Math.max(maxLoadDistance, new ByteReader(data, fieldsOffset).readVarInt()));
                     }
                     Segment segment = currentSegment();
                     if (segment != null) latest(segment, id).add(i);
@@ -519,6 +520,13 @@ public final class ReplayIndex {
             }
         }
         return found;
+    }
+
+    // null outside the recording
+    RegistryKey<World> dimensionAt(double t) {
+        if (t < 0 || t > duration) return null;
+        Segment segment = segmentAt(Math.max(0, indexAt((int) t)));
+        return segment != null ? segment.dimension : null;
     }
 
     int playerAt(double t, double[] out) {

@@ -21,6 +21,9 @@ import java.util.zip.Inflater;
 
 public final class ReplayFile implements Closeable {
     private static final long CACHE_BYTES = 96L * 1024 * 1024;
+    // far above what a recording has. replays can come from anyone, so sizes in them aren't trusted
+    private static final int MAX_BLOCK_BYTES = 64 * 1024 * 1024;
+    private static final int FOOTER_BLOCK_SIZE = 16;
 
     public final Path path;
     public final JSONObject meta;
@@ -116,6 +119,9 @@ public final class ReplayFile implements Closeable {
         int rawLength = raf.readInt();
         int compressedLength = raf.readInt();
         raf.readInt();
+        if (rawLength < 0 || rawLength > MAX_BLOCK_BYTES || compressedLength < 0 || compressedLength > raf.length() - raf.getFilePointer()) {
+            throw new IOException("Corrupt replay block " + index);
+        }
         byte[] compressed = new byte[compressedLength];
         raf.readFully(compressed);
         byte[] raw = new byte[rawLength];
@@ -187,6 +193,7 @@ public final class ReplayFile implements Closeable {
         raf.seek(offset);
         if (raf.readByte() != ReplayFormat.FOOTER_TAG) return null;
         int metaLength = raf.readInt();
+        if (metaLength < 0 || metaLength > raf.length() - raf.getFilePointer()) throw new IOException("Corrupt replay footer");
         byte[] metaBytes = new byte[metaLength];
         raf.readFully(metaBytes);
         JSONObject meta;
@@ -196,6 +203,7 @@ public final class ReplayFile implements Closeable {
             meta = new JSONObject();
         }
         int count = raf.readInt();
+        if (count < 0 || (long) count * FOOTER_BLOCK_SIZE > raf.length() - raf.getFilePointer()) throw new IOException("Corrupt replay footer");
         List<long[]> blocks = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
             blocks.add(new long[] {raf.readLong(), raf.readInt(), raf.readInt()});
