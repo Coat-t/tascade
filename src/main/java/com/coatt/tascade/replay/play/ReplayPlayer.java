@@ -64,6 +64,7 @@ public final class ReplayPlayer {
     public static final double[] SPEEDS = {0.1, 0.25, 0.5, 1, 2, 4, 8, 16};
     private static final int NORMAL_SPEED = 3;
     public static final int MAX_GUI_SCALE = 3;
+    private static final double GHOST_CAMERA_DISTANCE = 5;
 
     private static ReplayPlayer active;
     private static volatile ClientConnection activeConnection;
@@ -80,6 +81,12 @@ public final class ReplayPlayer {
     private final RecordedScreenView screenView;
     // null when watching one replay
     private final Companion companion;
+    // made the first time it's opened
+    private GhostWorld ghostWorld;
+    private boolean ghosts;
+    // whom the ghost view's camera jumps to and changes dimension with
+    private boolean ghostOther;
+    private boolean enteringGhostWorld;
     private final Screen exitScreen;
     private final List<Marker> markers;
     private final List<Band> bands;
@@ -453,6 +460,7 @@ public final class ReplayPlayer {
                 }
                 advance(target);
             }
+            if (ghosts) updateGhostWorld();
             view.frame(realMs);
         } catch (Exception e) {
             LOGGER.error("Replay frame failed", e);
@@ -482,7 +490,7 @@ public final class ReplayPlayer {
 
     private void applyUpTo(double t, boolean live) {
         int target = index.indexAt((int) Math.floor(t));
-        world.applyUpTo(target, live, soundsOn);
+        if (!ghosts) world.applyUpTo(target, live, soundsOn);
         clientEvents(t, live);
     }
 
@@ -494,11 +502,11 @@ public final class ReplayPlayer {
         }
         if (companion != null) companion.swings(t, live);
         while (soundCursor < tracks.sounds.size() && tracks.sounds.time(soundCursor) <= t) {
-            if (soundsOn) playRecorded(tracks.sounds.get(soundCursor));
+            if (soundsOn && !ghosts) playRecorded(tracks.sounds.get(soundCursor));
             soundCursor++;
         }
         while (particleCursor < tracks.blockParticles.size() && tracks.blockParticles.time(particleCursor) <= t) {
-            if (live) showRecorded(tracks.blockParticles.get(particleCursor));
+            if (live && !ghosts) showRecorded(tracks.blockParticles.get(particleCursor));
             particleCursor++;
         }
         while (clearCursor < tracks.chatClears.size() && tracks.chatClears.time(clearCursor) <= t) {
@@ -661,10 +669,11 @@ public final class ReplayPlayer {
     private void seekInternal(double t) {
         t = MathHelper.clamp(t, 0, duration);
         int target = Math.max(0, index.indexAt((int) Math.floor(t)));
-        world.seekTo(target);
+        if (!ghosts) world.seekTo(target);
         time = t;
         nextTickTime = (int) Math.floor(t / 50) * 50 + 50;
         tickDelta = (float) MathHelper.clamp((t - (nextTickTime - 50)) / 50.0, 0, 1);
+        if (ghosts) updateGhostWorld();
         afterSeek();
     }
 
@@ -685,10 +694,16 @@ public final class ReplayPlayer {
         }
         if (companion != null) companion.snap(time);
         view.snap(time);
+        refreshBrightness();
+    }
+
+    // otherwise only done by ticks, which a paused replay has none of
+    private void refreshBrightness() {
+        client.gameRenderer.getLightmapTextureManager().tick();
     }
 
     private void restoreCrack() {
-        if (client.world == null) return;
+        if (client.world == null || ghosts) return;
         for (int i = particleCursor - 1; i >= 0; i--) {
             long[] record = tracks.blockParticles.get(i);
             if (record[0] != RecordCodec.PARTICLES_CRACK) continue;
@@ -729,11 +744,96 @@ public final class ReplayPlayer {
     }
 
     public void togglePov() {
+        if (ghosts) closeGhosts();
         pov = !pov;
         view.restoreSettings();
         if (!pov) screenView.reset();
         view.snap(time);
+        refreshBrightness();
         action(pov ? viewLabel() : "Free camera");
+    }
+
+    // both players in the untouched world, without mobs
+    public void toggleGhosts() {
+        if (companion == null) return;
+        if (ghosts) {
+            closeGhosts();
+            action("Free camera");
+            return;
+        }
+        boolean wasPov = pov;
+        pov = false;
+        view.restoreSettings();
+        screenView.reset();
+        ghosts = true;
+        ghostOther = false;
+        world.clear();
+        client.getSoundManager().stopAll();
+        client.particleManager.setWorld(client.world);
+        if (ghostWorld == null) ghostWorld = new GhostWorld(client, world, index, companion);
+        ghostWorld.reset();
+        setOutlines(true);
+        if (wasPov) jumpToGhost();
+        updateGhostWorld();
+        refreshBrightness();
+        action("Ghost view");
+    }
+
+    private void closeGhosts() {
+        ghosts = false;
+        ghostWorld.unload();
+        setOutlines(false);
+        world.restore(Math.max(0, index.indexAt((int) time)));
+        afterSeek();
+    }
+
+    private void setOutlines(boolean outlined) {
+        view.outline(outlined);
+        companion.outline(outlined);
+        view.snap(time);
+        companion.snap(time);
+    }
+
+    private void updateGhostWorld() {
+        // joining a world draws a frame halfway through, which comes back here
+        if (enteringGhostWorld) return;
+        RegistryKey<World> dimension = ghostOther ? companion.dimensionAt(time) : index.dimensionAt(time);
+        if (client.world != null && dimension != null && !dimension.equals(client.world.getRegistryKey())) {
+            enteringGhostWorld = true;
+            try {
+                ghostWorld.enter(dimension);
+            } finally {
+                enteringGhostWorld = false;
+            }
+            onNewWorld();
+            jumpToGhost();
+            companion.snap(time);
+            view.snap(time);
+            refreshBrightness();
+        }
+        ghostWorld.loadAroundCamera();
+    }
+
+    // a few blocks behind and above them
+    private void jumpToGhost() {
+        double[] at = new double[7];
+        int found = ghostOther ? companion.index.playerAt(time + companion.offset, at) : index.playerAt(time, at);
+        if (found < 0 || !(client.player instanceof CameraEntity)) return;
+        double yaw = Math.toRadians(at[3]);
+        ((CameraEntity) client.player).place(at[0] + Math.sin(yaw) * GHOST_CAMERA_DISTANCE, at[1] + GHOST_CAMERA_DISTANCE / 2,
+                at[2] - Math.cos(yaw) * GHOST_CAMERA_DISTANCE, (float) at[3], 20);
+    }
+
+    boolean isRunnerHere(double t) {
+        return !ghosts || client.world != null && client.world.getRegistryKey().equals(index.dimensionAt(t));
+    }
+
+    public boolean showsGhosts() {
+        return ghosts;
+    }
+
+    public String modeLabel() {
+        return pov ? viewLabel() : ghosts ? "Ghost view" : "Free camera";
     }
 
     // names the player only when there are two
@@ -746,18 +846,30 @@ public final class ReplayPlayer {
     }
 
     public String otherName() {
-        return companion.name();
+        return ghosts && ghostOther ? meta.optString("playerName", "Runner") : companion.name();
+    }
+
+    public String watchedUuid() {
+        return (ghosts && ghostOther ? companion.meta : meta).optString("playerUuid");
     }
 
     // where the other player is, for the info panel
     public String otherStatus() {
-        RegistryKey<World> dimension = companion.dimensionAt(time);
-        return companion.name() + ": " + (dimension == null ? "not in the race" : dimensionName(dimension));
+        RegistryKey<World> dimension = ghosts && ghostOther ? index.dimensionAt(time) : companion.dimensionAt(time);
+        return otherName() + ": " + (dimension == null ? "not in the race" : dimensionName(dimension));
     }
 
     // the other replay becomes the watched one, at the same moment of the race
     public void switchPlayer() {
         if (companion == null) return;
+        if (ghosts) {
+            ghostOther = !ghostOther;
+            updateGhostWorld();
+            jumpToGhost();
+            if (client.currentScreen instanceof ReplayControlScreen) client.openScreen(new ReplayControlScreen(this, false));
+            action("Jumped to " + (ghostOther ? companion.meta : meta).optString("playerName", "Runner"));
+            return;
+        }
         double target = MathHelper.clamp(time + companion.offset, 0, companion.index.duration);
         view.restoreSettings();
         screenView.reset();
@@ -1005,7 +1117,7 @@ public final class ReplayPlayer {
             case GLFW.GLFW_KEY_HOME: case GLFW.GLFW_KEY_END: case GLFW.GLFW_KEY_V: case GLFW.GLFW_KEY_H:
             case GLFW.GLFW_KEY_O: case GLFW.GLFW_KEY_G: case GLFW.GLFW_KEY_COMMA: case GLFW.GLFW_KEY_PERIOD:
                 return true;
-            case GLFW.GLFW_KEY_TAB:
+            case GLFW.GLFW_KEY_TAB: case GLFW.GLFW_KEY_B:
                 return companion != null;
             case GLFW.GLFW_KEY_SPACE:
                 return pov;
@@ -1067,6 +1179,10 @@ public final class ReplayPlayer {
             case GLFW.GLFW_KEY_TAB:
                 if (companion == null) return false;
                 if (!repeat) switchPlayer();
+                return true;
+            case GLFW.GLFW_KEY_B:
+                if (companion == null) return false;
+                if (!repeat) toggleGhosts();
                 return true;
             case GLFW.GLFW_KEY_H:
                 if (!repeat) toggleOverlay();

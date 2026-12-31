@@ -32,6 +32,8 @@ final class RunnerBody {
     final int delay;
 
     OtherClientPlayerEntity entity;
+    // drawn through blocks
+    boolean outlined;
     private final double[] sample = new double[7];
 
     RunnerBody(MinecraftClient client, ReplayIndex index, GameProfile profile, int entityId, JSONObject meta) {
@@ -141,6 +143,7 @@ final class RunnerBody {
         entity.setSprinting((flags & RecordCodec.FLAG_SPRINTING) != 0);
         entity.setSwimming((flags & RecordCodec.FLAG_SWIMMING) != 0);
         entity.setInvisible((flags & RecordCodec.FLAG_INVISIBLE) != 0);
+        ((EntityInvoker) entity).tascade$setFlag(6, outlined);
         ((EntityInvoker) entity).tascade$setFlag(7, (flags & RecordCodec.FLAG_FALL_FLYING) != 0);
         int pose = tracks.playerPose(s);
         if (pose >= 0 && pose < EntityPose.values().length) entity.setPose(EntityPose.values()[pose]);

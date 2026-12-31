@@ -522,6 +522,13 @@ public final class ReplayIndex {
         return found;
     }
 
+    // null outside the recording
+    RegistryKey<World> dimensionAt(double t) {
+        if (t < 0 || t > duration) return null;
+        Segment segment = segmentAt(Math.max(0, indexAt((int) t)));
+        return segment != null ? segment.dimension : null;
+    }
+
     int playerAt(double t, double[] out) {
         int s = tracks.player(t, out);
         Arrival arrival = arrivingAt(t);
