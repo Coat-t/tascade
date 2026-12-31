@@ -1,8 +1,9 @@
 package com.coatt.tascade.world;
 
-// run worlds have a custom Nether seed, which 1.16 counts as experimental settings
+// run worlds have a custom Nether seed, which 1.16 counts as experimental settings.
+// lasts until the world has generated, and the server thread reads it too
 public final class RunWorldOpening {
-    private static boolean active;
+    private static volatile boolean active;
 
     private RunWorldOpening() {}
 
