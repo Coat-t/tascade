@@ -43,7 +43,7 @@
   "key.tascade.leaveQueue": "Leave Ranked Queue (Ctrl + )",
   "speedrunapi.config.tascade.category.replays": "Replays",
   "speedrunapi.config.tascade.option.replayUnfinished": "Record unfinished runs",
-  "speedrunapi.config.tascade.option.replayUnfinished.description": "Also keep solo runs you abandon or change the seed of, and ranked matches that end in a forfeit, draw or seed change. These stay on your PC. Finished runs under 2 hours are always recorded, and uploaded for anyone to watch.",
+  "speedrunapi.config.tascade.option.replayUnfinished.description": "Also keep solo runs you abandon or seed-change, and ranked matches ending in a forfeit, draw or seed change. They stay on your PC. Finished runs under 2 hours are always kept, and uploaded for anyone to watch (solo: under 30 min).",
   "speedrunapi.config.tascade.option.replaySoundMaxSpeed": "Replay sounds speed up to",
   "speedrunapi.config.tascade.option.replaySoundMaxSpeed.value": "%sx",
   "speedrunapi.config.tascade.option.replaySoundMaxSpeed.description": "The fastest playback speed a replay plays sounds at. Cap if you don't like how it sounds or having audio issues at high speeds."
