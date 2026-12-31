@@ -34,7 +34,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 final class RunnerView {
-    private static final int MAX_RENDER_DISTANCE = 32;
+    // recordings from before there was a limit, and what the game has
+    private static final int DEFAULT_MAX_RENDER_DISTANCE = 32;
 
     private final ReplayPlayer player;
     private final MinecraftClient client;
@@ -266,8 +267,8 @@ final class RunnerView {
         boolean hitboxes;
         boolean chunkBorders;
 
-        boolean matches(JSONObject s) {
-            return renderDistance == s.optInt("renderDistance", renderDistance)
+        boolean matches(JSONObject s, int recordedDistance) {
+            return renderDistance == recordedDistance
                     && Math.abs(entityDistance - s.optDouble("entityDistance", entityDistance)) < 0.001
                     && Math.abs(brightness - s.optDouble("brightness", brightness)) < 0.001
                     && viewBobbing == s.optBoolean("viewBobbing", viewBobbing)
@@ -316,9 +317,9 @@ final class RunnerView {
         JSONObject recorded = tracks.settings.at((int) time);
         if (recorded == null) return true;
         Saved current = currentSettings();
-        if (saved == null) return current.matches(recorded);
-        if (!saved.matches(appliedSettings)) return false;
-        if (current.matches(appliedSettings)) return true;
+        if (saved == null) return current.matches(recorded, renderDistance(recorded));
+        if (!saved.matches(appliedSettings, renderDistance(appliedSettings))) return false;
+        if (current.matches(appliedSettings, renderDistance(appliedSettings))) return true;
         // changed in the menu just now: that's the viewer's setting from here on
         saved.takeMenuSettings(current);
         return false;
@@ -329,7 +330,7 @@ final class RunnerView {
         GameOptions o = client.options;
         if (saved == null) saved = currentSettings();
         appliedSettings = s;
-        setRenderDistance(s.optInt("renderDistance", o.viewDistance));
+        setRenderDistance(renderDistance(s));
         o.entityDistanceScaling = (float) s.optDouble("entityDistance", o.entityDistanceScaling);
         o.gamma = s.optDouble("brightness", o.gamma);
         o.bobView = s.optBoolean("viewBobbing", o.bobView);
@@ -375,9 +376,13 @@ final class RunnerView {
         setChunkBorders(s.chunkBorders);
     }
 
+    // no further than there are chunks
+    private int renderDistance(JSONObject recorded) {
+        int max = Math.min(player.meta.optInt("maxRenderDistance", DEFAULT_MAX_RENDER_DISTANCE), DEFAULT_MAX_RENDER_DISTANCE);
+        return Math.min(recorded.optInt("renderDistance", client.options.viewDistance), max);
+    }
+
     private void setRenderDistance(int distance) {
-        // the recording can be someone else's
-        distance = Math.min(distance, MAX_RENDER_DISTANCE);
         if (distance < 2 || client.options.viewDistance == distance) return;
         client.options.viewDistance = distance;
         client.worldRenderer.scheduleTerrainUpdate();
