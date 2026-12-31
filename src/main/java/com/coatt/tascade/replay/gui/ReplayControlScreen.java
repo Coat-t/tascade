@@ -22,10 +22,11 @@ public final class ReplayControlScreen extends Screen {
     private static final int SPLIT_ICON = 12;
     // below this the toggles lose their labels so the controls still fit on one row
     private static final int COMPACT_WIDTH = 630;
+    private static final int SWITCH_WIDTH = 22;
 
     private static final String[] KEYS = {"P / K  play or pause", "Left / Right  5 s back / on (Shift: 30 s, Ctrl: 1 tick)",
             "J / L  10 s back / on", ", / .  one tick", "Up / Down  speed", "V  runner's view / free camera",
-            "O  runner's settings", "H  hide or show everything", "G  go to a time"};
+            "O  runner's settings", "Tab  switch player, with both replays of a match", "H  hide or show everything", "G  go to a time"};
 
     // static so the menus stay open when the controls are closed and reopened
     private static boolean splitsOpen;
@@ -88,11 +89,17 @@ public final class ReplayControlScreen extends Screen {
         x += 30;
         x = add(x, y, Icon.PLUS, "Faster", "Up", b -> player.faster());
 
-        boolean compact = this.width < COMPACT_WIDTH;
+        boolean compact = this.width < COMPACT_WIDTH + (player.hasOther() ? SWITCH_WIDTH : 0);
         int right = this.width - 8;
         settingsButton = this.addButton(toggle(right, y, compact ? 20 : 112, Icon.SETTINGS, "O", b -> player.toggleRunnerSettings()));
         viewButton = this.addButton(toggle(settingsButton.x - 2, y, compact ? 20 : 92, Icon.CAMERA, "V", b -> player.togglePov()));
-        ReplayButton goToButton = this.addButton(toggle(viewButton.x - 2, y, compact ? 20 : 52, Icon.CLOCK, "G", b -> openGoTo(!goToOpen)));
+        int left = viewButton.x - 2;
+        if (player.hasOther()) {
+            left -= 20;
+            this.addButton(ReplayButton.face(left, y, player.meta.optString("playerUuid"), "Switch to " + player.otherName(), "Tab", b -> player.switchPlayer()));
+            left -= 2;
+        }
+        ReplayButton goToButton = this.addButton(toggle(left, y, compact ? 20 : 52, Icon.CLOCK, "G", b -> openGoTo(!goToOpen)));
         goToButton.setMessage(new LiteralText("Go to"));
         int goX = goToButton.x - 26;
         goButton = this.addButton(new ReplayButton(goX, y, 24, null, "Go", b -> submitGoTo()));

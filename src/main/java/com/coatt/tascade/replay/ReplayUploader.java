@@ -67,7 +67,7 @@ public final class ReplayUploader {
             if (!entry.complete || meta.optBoolean("cheats") || meta.optLong("endedAt") < oldest) continue;
             // the folder can hold other players' replays too
             if (me == null || !me.equalsIgnoreCase(meta.optString("playerUuid"))) continue;
-            if (isFinishedMatch(meta)) {
+            if (ReplayStorage.isFinishedMatch(meta)) {
                 if (!meta.optBoolean(UPLOADED) && !refused.contains(entry.path)) pending.add(entry);
             } else if (meta.has("runId") && (bestSolo == null || pp(entry) > pp(bestSolo))) {
                 bestSolo = entry;
@@ -76,12 +76,6 @@ public final class ReplayUploader {
         // the server only takes a player's best solo run
         if (bestSolo != null && !bestSolo.meta.optBoolean(UPLOADED) && !refused.contains(bestSolo.path)) pending.add(bestSolo);
         return pending;
-    }
-
-    private static boolean isFinishedMatch(JSONObject meta) {
-        if (!"RANKED".equals(meta.optString("mode")) || !meta.has("matchId") || meta.optBoolean("forfeit")) return false;
-        String outcome = meta.optString("outcome");
-        return "VICTORY".equals(outcome) || "DEFEAT".equals(outcome);
     }
 
     private static double pp(ReplayStorage.Entry entry) {

@@ -581,6 +581,10 @@ final class ReplayWorld {
         }
     }
 
+    void applyFromOther(Packet<?> packet) {
+        applyPacket(packet);
+    }
+
     @SuppressWarnings("unchecked")
     private void applyPacket(Packet<?> packet) {
         ((Packet<ClientPlayPacketListener>) packet).apply(handler);

@@ -6,9 +6,13 @@ import com.coatt.tascade.integration.RunRecorder;
 import com.coatt.tascade.modifier.RunModifier;
 import com.coatt.tascade.modifier.RunModifiers;
 import com.coatt.tascade.network.TascadeClient;
+import com.coatt.tascade.replay.ReplayDownload;
+import com.coatt.tascade.replay.ReplayStorage;
+import com.coatt.tascade.replay.play.ReplayPlayer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.sound.SoundEvents;
@@ -16,6 +20,7 @@ import net.minecraft.text.LiteralText;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.nio.file.Path;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -34,12 +39,20 @@ public class MatchDetailsScreen extends BackendScreen {
     private static final int FACE_SIZE = 8;
     private static final int PLAYER_COLUMN = 0;
     private static final int SECTION_GAP = 8;
+    private static final int REPLAY_WIDTH = 120;
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("MMM d, yyyy 'at' HH:mm", Locale.ENGLISH);
 
     private final boolean ranked;
     private final String id;
     private final List<JSONObject> players = new ArrayList<>();
     private TextTable playerTable;
+    private List<ReplayStorage.Entry> saved = new ArrayList<>();
+    private final List<Path> watchable = new ArrayList<>();
+    private final List<ReplayDownload.Uploaded> missing = new ArrayList<>();
+    private ReplayDownload download;
+    private String downloadError;
+    private String replayNote;
+    private ButtonWidget replayButton;
 
     public MatchDetailsScreen(Screen parent, boolean ranked, String id) {
         super(new LiteralText(ranked ? "Ranked Match" : "Solo Run"), parent);
@@ -58,8 +71,59 @@ public class MatchDetailsScreen extends BackendScreen {
     }
 
     @Override
-    protected boolean unchanging() {
-        return true;
+    protected void init() {
+        super.init();
+        replayButton = this.addButton(new ButtonWidget(this.width - EDGE - REPLAY_WIDTH, buttonRowY(), REPLAY_WIDTH, 20,
+                new LiteralText(""), button -> pressReplayButton()));
+        replayButton.visible = false;
+        saved = ReplayStorage.list();
+    }
+
+    private void pressReplayButton() {
+        if (!missing.isEmpty()) {
+            download = ReplayDownload.start(ranked, id, missing);
+        } else if (!watchable.isEmpty()) {
+            ReplayPlayer.open(this.client, watchable.get(0), watchable.size() > 1 ? watchable.get(1) : null, this);
+        }
+    }
+
+    private void updateReplays(JSONObject data) {
+        if (download != null && download.isFinished()) {
+            downloadError = download.error();
+            download = null;
+            saved = ReplayStorage.list();
+        }
+        // yours first, as in the tables
+        watchable.clear();
+        for (JSONObject player : players) {
+            Path path = ReplayStorage.find(saved, ranked, id, player.optString("uuid"));
+            if (path != null) watchable.add(path);
+        }
+        missing.clear();
+        long bytes = 0;
+        for (ReplayDownload.Uploaded replay : ReplayDownload.uploaded(data)) {
+            if (ReplayStorage.find(saved, ranked, id, replay.playerUuid) != null) continue;
+            missing.add(replay);
+            bytes += replay.size;
+        }
+        replayButton.visible = !missing.isEmpty() || !watchable.isEmpty();
+        String blocked = ReplayPlayer.watchBlocked(this.client);
+        String note = downloadError;
+        String label;
+        if (download != null) {
+            label = download.progress();
+            replayButton.active = false;
+            note = null;
+        } else if (!missing.isEmpty()) {
+            label = (missing.size() > 1 ? "Get replays" : "Get replay") + String.format(" (%.0f MB)", Math.max(1, bytes / (1024.0 * 1024.0)));
+            replayButton.active = true;
+        } else {
+            label = watchable.size() > 1 ? "Watch both replays" : "Watch replay";
+            replayButton.active = blocked == null;
+            if (replayButton.visible && note == null) note = blocked;
+        }
+        replayButton.setMessage(new LiteralText(label));
+        replayNote = note;
     }
 
     @Override
@@ -79,6 +143,12 @@ public class MatchDetailsScreen extends BackendScreen {
             }
             player.put("isWinner", "COMPLETE".equals(data.optString("result")));
             players.add(player);
+        }
+
+        updateReplays(data);
+        if (replayNote != null) {
+            this.drawStringWithShadow(matrices, this.textRenderer, replayNote, this.width - EDGE - this.textRenderer.getWidth(replayNote), 12,
+                    downloadError != null ? Colors.BAD : Colors.MUTED);
         }
 
         int y = TOP;

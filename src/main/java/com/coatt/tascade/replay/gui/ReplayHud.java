@@ -30,7 +30,7 @@ public final class ReplayHud {
 
         String state = player.isPlaying() ? "Playing " + player.speedLabel() : "Paused";
         String clock = player.formatRunTime(player.time()) + " / " + player.formatRunTime(player.duration);
-        String view = player.isPov() ? "Runner's view" : "Free camera";
+        String view = player.isPov() ? player.viewLabel() : "Free camera";
         String first = state + "  " + clock;
         String resolution = player.runnerResolution();
         String second = view + (resolution != null ? ", " + resolution : "") + "   Esc: controls";
@@ -71,6 +71,7 @@ public final class ReplayHud {
         if (meta.has("startedAt")) {
             lines.add(new SimpleDateFormat("MMM d, yyyy  HH:mm", Locale.ENGLISH).format(new Date(meta.optLong("startedAt"))));
         }
+        if (player.hasOther()) lines.add(player.otherStatus());
         return lines;
     }
 

@@ -177,6 +177,10 @@ public final class ReplayRecorder {
         try {
             long now = System.currentTimeMillis();
             pending.meta.put("startedAt", now);
+            // after a world reset or a rejoin the race is already on
+            if (!RunState.waitingForRaceStart && RunState.raceStartedAtMs > 0) {
+                pending.meta.put("raceOffsetMs", RunState.raceStartedAtMs - now);
+            }
             pending.meta.put("startedAtIso", Instant.ofEpochMilli(now).toString());
             Path path = ReplayStorage.newReplayPath(pending.meta.getString("mode"));
             ReplayWriter writer = new ReplayWriter(path, now);
