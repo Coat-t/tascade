@@ -27,7 +27,8 @@ public final class StartTransition {
 
     private static final int ROWS = 8;
     private static final int STRIPE = 10;
-    private static final int[] STRIPES = {Colors.END, Colors.NETHER, Colors.OVERWORLD};
+    // the logo's teals
+    private static final int[] STRIPES = {0x2A7365, 0x4A9C8B, Colors.ACCENT};
 
     private static final String NAME = "Tascade";
     private static final int NAME_SCALE = 2;
