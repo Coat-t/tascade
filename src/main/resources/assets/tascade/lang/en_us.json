@@ -21,6 +21,8 @@
   "speedrunapi.config.tascade.option.cheats.description": "Create runs with cheats on. Runs played with cheats don't affect your elo or pp. In ranked queue you're matched up against a player who has cheats on too.",
   "speedrunapi.config.tascade.option.discordPresence": "Discord Status",
   "speedrunapi.config.tascade.option.discordPresence.description": "Show what you're doing in Tascade on your Discord profile. Needs Discord app running.",
+  "speedrunapi.config.tascade.option.openOnLaunch": "Open on Launch",
+  "speedrunapi.config.tascade.option.openOnLaunch.description": "Go straight to Tascade's menu when Minecraft starts, instead of the title screen.",
   "speedrunapi.config.tascade.option.raceHud": "Race HUD",
   "speedrunapi.config.tascade.option.raceHud.description": "The leaderboard at the side of the screen during a run: showing live splits and who's ahead.",
   "speedrunapi.config.tascade.option.raceHud.value.on": "ON",

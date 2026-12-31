@@ -15,7 +15,8 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.MathHelper;
 import org.lwjgl.opengl.GL11;
 
-// slides over everything when a run starts or changes seed, and away again once the world is loading
+// slides over everything when a run starts or changes seed, and away again once the world is loading.
+// also takes the game from its loading screen to Tascade's menu at launch
 @Environment(EnvType.CLIENT)
 public final class StartTransition {
     private static final long SLIDE_MS = 550;
@@ -41,10 +42,16 @@ public final class StartTransition {
     private static volatile long startedAtMs = 0;
     private static volatile long coveredAtMs = 0;
     private static long leavingAtMs = 0;
+    private static volatile Runnable onCovered = null;
 
     private StartTransition() {}
 
     public static void start() {
+        start(null);
+    }
+
+    public static void start(Runnable whenCovered) {
+        onCovered = whenCovered;
         coveredAtMs = 0;
         leavingAtMs = 0;
         startedAtMs = System.currentTimeMillis();
@@ -59,7 +66,11 @@ public final class StartTransition {
         long now = System.currentTimeMillis();
         if (coveredAtMs == 0) {
             draw(client, now - startedAtMs, false);
-            if (now - startedAtMs >= SLIDE_MS) coveredAtMs = now;
+            if (now - startedAtMs < SLIDE_MS) return;
+            coveredAtMs = now;
+            Runnable covered = onCovered;
+            onCovered = null;
+            if (covered != null) covered.run();
             return;
         }
         if (leavingAtMs == 0 && now - coveredAtMs >= MIN_COVER_MS && worldLoading(client)) leavingAtMs = now;
