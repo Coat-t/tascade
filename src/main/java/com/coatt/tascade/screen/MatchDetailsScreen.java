@@ -69,7 +69,8 @@ public class MatchDetailsScreen extends BackendScreen {
         if (list != null) {
             for (int i = 0; i < list.length(); i++) {
                 JSONObject player = list.optJSONObject(i);
-                if (player != null) players.add(player);
+                // you go first, so the gap is yours to them
+                if (player != null) players.add(isMe(player) ? 0 : players.size(), player);
             }
         } else if (data.optJSONObject("player") != null) {
             JSONObject player = new JSONObject(data.getJSONObject("player").toString());
@@ -132,7 +133,6 @@ public class MatchDetailsScreen extends BackendScreen {
             double pace = player.optDouble("pace", 1);
             if (ranked && !Double.isNaN(pace) && Math.abs(pace - 1) > 1e-9) paced = true;
         }
-        String me = TascadeClient.getInstance().getPlayerUuid();
 
         TextTable table = new TextTable();
         table.column("Player").indent(FACE_SIZE + 4);
@@ -145,9 +145,8 @@ public class MatchDetailsScreen extends BackendScreen {
         table.column("Modifiers");
 
         for (JSONObject player : players) {
-            boolean mine = me != null && me.equals(player.optString("uuid"));
             List<TextTable.Cell> cells = new ArrayList<>();
-            cells.add(cell(player.optString("username", "Unknown"), mine ? Colors.ACCENT : Colors.TEXT));
+            cells.add(cell(player.optString("username", "Unknown"), isMe(player) ? Colors.ACCENT : Colors.TEXT));
             cells.add(MatchHistoryScreen.result(result, player.optBoolean("isWinner"), ranked));
             cells.add(time(player, "rtaMs"));
             if (paced) {
@@ -174,6 +173,11 @@ public class MatchDetailsScreen extends BackendScreen {
             table.row(cells.toArray(new TextTable.Cell[0]));
         }
         return table;
+    }
+
+    private static boolean isMe(JSONObject player) {
+        String me = TascadeClient.getInstance().getPlayerUuid();
+        return me != null && me.equals(player.optString("uuid"));
     }
 
     private static TextTable.Cell time(JSONObject player, String key) {
@@ -221,6 +225,8 @@ public class MatchDetailsScreen extends BackendScreen {
         for (JSONObject player : players) {
             table.column(players.size() > 1 ? player.optString("username", "Unknown") : "Time").alignRight();
         }
+        boolean versus = players.size() == 2;
+        if (versus) table.column("Gap").alignRight().optional();
         for (String name : ordered) {
             long best = Long.MAX_VALUE;
             int reached = 0;
@@ -231,16 +237,22 @@ public class MatchDetailsScreen extends BackendScreen {
                     reached++;
                 }
             }
-            TextTable.Cell[] row = new TextTable.Cell[players.size() + 1];
+            TextTable.Cell[] row = new TextTable.Cell[players.size() + (versus ? 2 : 1)];
             row[0] = cell(RunLabels.split(name).getString(), Colors.MUTED);
             for (int i = 0; i < times.size(); i++) {
                 Long rta = times.get(i).get(name);
                 row[i + 1] = rta == null ? cell("-", Colors.MUTED)
                         : cell(RunLabels.time(rta), reached > 1 && rta == best ? Colors.GOOD : Colors.TEXT);
             }
+            if (versus) row[3] = gap(times.get(0).get(name), times.get(1).get(name));
             table.row(row);
         }
         return table;
+    }
+
+    private static TextTable.Cell gap(Long first, Long second) {
+        if (first == null || second == null) return cell("", Colors.MUTED);
+        return cell(RunLabels.gap(first - second), first <= second ? Colors.GOOD : Colors.BAD);
     }
 
     @Override
