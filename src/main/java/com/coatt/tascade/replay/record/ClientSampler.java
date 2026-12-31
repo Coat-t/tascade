@@ -104,6 +104,7 @@ public final class ClientSampler {
     // every client tick
 
     public static void tick(MinecraftClient client) {
+        ReplayRecorder.dropIfTooLong();
         ReplayRecorder.Session session = sessionFor(client);
         if (session == null) return;
         ClientPlayerEntity player = client.player;

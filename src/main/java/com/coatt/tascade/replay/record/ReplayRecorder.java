@@ -34,6 +34,7 @@ import java.util.UUID;
 
 public final class ReplayRecorder {
     private static final Logger LOGGER = LogManager.getLogger("Tascade/Replay");
+    private static final long MAX_RUN_MS = 2L * 60 * 60 * 1000;
 
     public enum Outcome {
         COMPLETED,
@@ -116,11 +117,8 @@ public final class ReplayRecorder {
     public static void arm(String worldName) {
         if (session != null) stop(Outcome.ABANDONED);
         armed = null;
+        if (RunState.isRoom()) return;
         boolean ranked = RunState.isRanked();
-        if (!anyWanted(ranked)) {
-            LOGGER.info("Not recording this run: the replay settings keep none of its endings");
-            return;
-        }
         MinecraftClient client = MinecraftClient.getInstance();
         JSONObject meta = new JSONObject();
         meta.put("formatVersion", ReplayFormat.VERSION);
@@ -299,10 +297,6 @@ public final class ReplayRecorder {
         if (waiting == null) return;
         if (matchId != null && waiting.matchId != null && !matchId.equals(waiting.matchId)) return;
         awaitingResult = null;
-        if (!wanted(true, outcome, forfeit)) {
-            if (!ReplayStorage.delete(waiting.path)) LOGGER.warn("Couldn't delete {}", waiting.path.getFileName());
-            return;
-        }
         waiting.meta.put("outcome", outcome.name());
         if (forfeit) waiting.meta.put("forfeit", true);
         try {
@@ -351,7 +345,7 @@ public final class ReplayRecorder {
         for (Map.Entry<String, Long> split : RunRecorder.splitTimes().entrySet()) splits.put(split.getKey(), split.getValue());
         meta.put("splits", splits);
 
-        boolean keep = wanted(current.ranked, outcome, meta.optBoolean("forfeit"));
+        boolean keep = wanted(outcome, meta.optBoolean("forfeit"));
         current.writer.finish(meta, keep);
         if (keep && outcome == Outcome.FINISHED) {
             awaitingResult = new AwaitingResult(current.writer.path(), meta, meta.optString("matchId", null));
@@ -361,31 +355,25 @@ public final class ReplayRecorder {
         }
     }
 
-    private static boolean wanted(boolean ranked, Outcome outcome, boolean forfeit) {
-        TascadeConfig settings = TascadeConfig.replays();
-        if (!ranked) {
-            switch (outcome) {
-                case COMPLETED: return settings.replaySoloCompleted;
-                case SEED_CHANGED: return settings.replaySoloSeedChanged;
-                default: return settings.replaySoloAbandoned;
-            }
-        }
+    private static boolean wanted(Outcome outcome, boolean forfeit) {
         switch (outcome) {
-            case FINISHED: return settings.replayRankedWon || settings.replayRankedLost;
-            case VICTORY: return settings.replayRankedWon;
-            case DEFEAT: return forfeit ? settings.replayRankedForfeited : settings.replayRankedLost;
-            case LEFT:
-            case ABANDONED: return settings.replayRankedForfeited;
-            case SEED_CHANGED: return settings.replayRankedSeedChanged;
-            default: return settings.replayRankedDrawn;
+            case COMPLETED:
+            case FINISHED: return true;
+            case VICTORY:
+            case DEFEAT: return !forfeit || TascadeConfig.replays().replayUnfinished;
+            default: return TascadeConfig.replays().replayUnfinished;
         }
     }
 
-    private static boolean anyWanted(boolean ranked) {
-        for (Outcome outcome : Outcome.values()) {
-            if (wanted(ranked, outcome, false) || wanted(ranked, outcome, true)) return true;
-        }
-        return false;
+    // called every tick. a recording grows by about 50 MB an hour, so it doesn't wait for the run to end
+    static synchronized void dropIfTooLong() {
+        Session current = session;
+        if (current == null || RunState.waitingForRaceStart || RunState.raceStartedAtMs <= 0) return;
+        if (System.currentTimeMillis() - RunState.raceStartedAtMs < MAX_RUN_MS) return;
+        session = null;
+        current.stopped = true;
+        current.writer.finish(current.meta, false);
+        LOGGER.info("Stopped recording, the run is over 2 hours long");
     }
 
     private static PacketByteBuf markerPayload(String type, String name) {

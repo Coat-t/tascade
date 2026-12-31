@@ -116,7 +116,7 @@ public final class ReplayListScreen extends TascadeScreen {
 
         if (entries.isEmpty()) {
             this.drawStringWithShadow(matrices, this.textRenderer,
-                    "No replays yet. Tascade records your runs as you play them.", left, TOP, Colors.MUTED);
+                    "No replays yet. Tascade records the runs you finish.", left, TOP, Colors.MUTED);
         } else {
             table = new TextTable();
             table.column("When");
