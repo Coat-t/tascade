@@ -82,8 +82,9 @@ public class TascadeClient {
   private static final String CONFIG_DIR = "config";
   private static final String CONFIG_FILE = "tascade.json";
 
-  private static final int READY_COUNTDOWN_SECONDS = 5;
-  private static final long SOLO_COUNTDOWN_MS = READY_COUNTDOWN_SECONDS * 1000L;
+  private static final int MATCH_COUNTDOWN_SECONDS = 5;
+  // as long as the backend's, which counts ranked and rooms down
+  private static final long SOLO_COUNTDOWN_MS = 10_000;
 
   private static final long PING_INTERVAL_MS = 5_000;
   private static final long PING_TIMEOUT_MS = 10_000;
@@ -323,7 +324,7 @@ public class TascadeClient {
           MinecraftClient.getInstance().execute(this::showReconnected);
         } else if ("countdown".equals(mode)) {
           RunState.queueState = RunState.QueueState.COUNTDOWN;
-          RunState.countdownSeconds = data.optInt("seconds", READY_COUNTDOWN_SECONDS);
+          RunState.countdownSeconds = data.optInt("seconds", MATCH_COUNTDOWN_SECONDS);
         } else {
           RunState.queueState = RunState.QueueState.QUEUE;
         }
@@ -402,7 +403,7 @@ public class TascadeClient {
       // counted locally so late packets don't stretch seconds, later packets can only bring GO forward
       long endsAt = System.currentTimeMillis() + Math.max(0, data.optLong("endsInMs", 0));
       long current = countdownEndsAtMs;
-      if (current == 0 || endsAt < current) countdownEndsAtMs = endsAt;
+      if (current == 0 || endsAt < current) countDownTo(endsAt);
     });
 
     socket.on(Events.WORLD_PROGRESS_BROADCAST, args -> {
@@ -431,7 +432,6 @@ public class TascadeClient {
     socket.on(Events.SEED_CHANGE_ACCEPTED, args -> {
       try {
         RunState.clearVote();
-        MatchSounds.seedChanged();
         startWorldFromSeed((JSONObject) args[0], true, true);
       } catch (Exception e) {
         e.printStackTrace();
@@ -835,7 +835,6 @@ public class TascadeClient {
         RunState.mode = RunState.Mode.ROOM;
         RunState.matchId = data.optString("raceId", RunState.matchId);
         RoomState.raceId = RunState.matchId;
-        MatchSounds.seedChanged();
         startWorldFromSeed(data, false, true);
       } catch (Exception e) {
         e.printStackTrace();
@@ -1671,7 +1670,7 @@ public class TascadeClient {
       // reported here, not on joinWorld, which fires while terrain is still loading
       reportReady();
     } else if (countdownEndsAtMs == 0) {
-      countdownEndsAtMs = System.currentTimeMillis() + SOLO_COUNTDOWN_MS;
+      countDownTo(System.currentTimeMillis() + SOLO_COUNTDOWN_MS);
     }
     tickCountdown();
 
@@ -1696,10 +1695,16 @@ public class TascadeClient {
     MinecraftClient mc = MinecraftClient.getInstance();
     if (!RunState.waitingForRaceStart || RunFinish.isActive() || mc.world == null || mc.player == null) return null;
     if (RunState.isSolo()) {
-      if (countdownEndsAtMs == 0) countdownEndsAtMs = System.currentTimeMillis() + SOLO_COUNTDOWN_MS;
+      if (countdownEndsAtMs == 0) countDownTo(System.currentTimeMillis() + SOLO_COUNTDOWN_MS);
       tickCountdown();
     }
     return new RaceWaitScreen();
+  }
+
+  private void countDownTo(long endsAt) {
+    // a room lets whoever loads late straight in, with nothing left to count
+    if (countdownEndsAtMs == 0 && endsAt > System.currentTimeMillis()) MatchSounds.countdownStarted();
+    countdownEndsAtMs = endsAt;
   }
 
   private void tickCountdown() {

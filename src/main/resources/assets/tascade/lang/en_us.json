@@ -14,7 +14,7 @@
   "speedrunapi.config.tascade.option.rankedBot": "Ranked Bot",
   "speedrunapi.config.tascade.option.rankedBot.description": "Race TascadeBot if no one in the ranked queue for longer than a minute. Does not affect your elo.",
   "speedrunapi.config.tascade.option.matchSounds": "Match Sounds",
-  "speedrunapi.config.tascade.option.matchSounds.description": "Play a sound when an opponent is found, when a vote starts, passes or expires, when the seed changes, and for the match result.",
+  "speedrunapi.config.tascade.option.matchSounds.description": "Play sounds for the transition, an opponent being found, votes, the countdown, someone finishing, a lost connection and the match result.",
   "speedrunapi.config.tascade.option.spectateOnSeedChange": "Spectate on Seed Change",
   "speedrunapi.config.tascade.option.spectateOnSeedChange.description": "Before a new seed starts, look around the old world in spectator mode for 10 seconds. With this off, seed changes in solo are instant.",
   "speedrunapi.config.tascade.option.cheats": "Allow Cheats",

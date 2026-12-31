@@ -4,7 +4,6 @@ import com.coatt.tascade.Colors;
 import com.coatt.tascade.network.RoomState;
 import com.coatt.tascade.network.RunState;
 import com.coatt.tascade.network.TascadeClient;
-import com.coatt.tascade.sound.MatchSounds;
 import com.coatt.tascade.world.RunWorldOpening;
 import net.minecraft.client.gui.WorldGenerationProgressTracker;
 import net.minecraft.client.gui.screen.LevelLoadingScreen;
@@ -42,7 +41,6 @@ public abstract class LevelLoadingScreenMixin extends Screen {
 
   @Inject(at = @At("TAIL"), method = "render")
   private void tascade$opponentProgress(MatrixStack matrices, int mouseX, int mouseY, float delta, CallbackInfo ci) {
-    MatchSounds.onLoadingScreen();
     if (!RunState.isVersus()) return;
     TascadeClient.getInstance().reportWorldProgress(MathHelper.clamp(progressProvider.getProgressPercentage(), 0, 100));
     if (RunState.isRoom()) {
