@@ -62,6 +62,8 @@ public final class RunState {
   public static volatile Vote pendingVote = Vote.NONE;
   public static volatile boolean pendingVoteIsMine = false;
   public static volatile boolean voteAgreed = false;
+  // a seed vote passed, the new world comes in a few seconds
+  public static volatile boolean seedChangePending = false;
   public static volatile long voteSentAtMs = 0;
 
   public static volatile long soloSeedRequestedAtMs = 0;
@@ -144,6 +146,7 @@ public final class RunState {
     clearVote();
     soloSeedRequestedAtMs = 0;
     seedChanging = false;
+    seedChangePending = false;
     rejoined = false;
     worldReset = false;
     com.coatt.tascade.world.WorldSnapshot.discard();

@@ -15,6 +15,8 @@
   "speedrunapi.config.tascade.option.rankedBot.description": "Race TascadeBot if no one in the ranked queue for longer than a minute. Does not affect your elo.",
   "speedrunapi.config.tascade.option.matchSounds": "Match Sounds",
   "speedrunapi.config.tascade.option.matchSounds.description": "Play a sound when an opponent is found, when a vote starts, passes or expires, when the seed changes, and for the match result.",
+  "speedrunapi.config.tascade.option.spectateOnSeedChange": "Spectate on Seed Change",
+  "speedrunapi.config.tascade.option.spectateOnSeedChange.description": "Before a new seed starts, look around the old world in spectator mode for 10 seconds. With this off, seed changes in solo are instant.",
   "speedrunapi.config.tascade.option.cheats": "Allow Cheats",
   "speedrunapi.config.tascade.option.cheats.description": "Create runs with cheats on. Runs played with cheats don't affect your elo or pp. In ranked queue you're matched up against a player who has cheats on too.",
   "speedrunapi.config.tascade.option.discordPresence": "Discord Status",

@@ -25,6 +25,7 @@ import com.coatt.tascade.screen.RejoinScreen;
 import com.coatt.tascade.screen.RunResultScreen;
 import com.coatt.tascade.screen.RunNoticeScreen;
 import com.coatt.tascade.screen.SeedChangeScreen;
+import com.coatt.tascade.screen.StartTransition;
 import com.coatt.tascade.screen.TascadeScreen;
 import com.coatt.tascade.sound.MatchSounds;
 import io.socket.client.Ack;
@@ -307,6 +308,11 @@ public class TascadeClient {
             return;
           }
           awaitingRunRestore = false;
+          if (seedChangedOffline(data)) {
+            RunState.clearVote();
+            startWorldFromSeed(data.put("cheats", RunState.cheats), true, true);
+            return;
+          }
           applyRestoredProgress(data);
           RunState.matchId = data.optString("matchId", null);
           RunState.opponentUuid = data.optString("opponentUuid", RunState.opponentUuid);
@@ -419,6 +425,7 @@ public class TascadeClient {
       RunState.voteAgreed = true;
       RunState.voteSentAtMs = System.currentTimeMillis() + data.optInt("switchIn", 3) * 1000L;
       if (!heard) MatchSounds.voteAgreed();
+      awaitNewSeed(true);
     });
 
     socket.on(Events.SEED_CHANGE_ACCEPTED, args -> {
@@ -493,6 +500,13 @@ public class TascadeClient {
       }
     });
 
+    socket.on(Events.SOLO_SEED_PASSED, args -> {
+      // also closes SeedChangeScreen
+      RunState.soloSeedRequestedAtMs = 0;
+      chat(Colors.text("Switching to a new seed in " + ((JSONObject) args[0]).optInt("switchIn", 10) + " seconds.", Colors.HIGHLIGHT));
+      awaitNewSeed(true);
+    });
+
     socket.on(Events.SOLO_SEED_CHANGED, args -> {
       try {
         startWorldFromSeed((JSONObject) args[0], false, true);
@@ -504,6 +518,10 @@ public class TascadeClient {
     socket.on(Events.SOLO_RESTORED, args -> {
       if (RunState.isSolo()) {
         awaitingRunRestore = false;
+        if (seedChangedOffline((JSONObject) args[0])) {
+          startWorldFromSeed((JSONObject) args[0], false, true);
+          return;
+        }
         applyModifierInfo((JSONObject) args[0]);
         chat(Colors.text("Reconnected to your run.", Colors.GOOD));
         MinecraftClient.getInstance().execute(this::showReconnected);
@@ -797,6 +815,9 @@ public class TascadeClient {
       RoomState.vote = null;
       RoomState.voted = false;
       MatchSounds.voteAgreed();
+      JSONObject data = (JSONObject) args[0];
+      // a restarted seed isn't spectated, that would be scouting it
+      if ("seed".equals(data.optString("type"))) awaitNewSeed(data.optBoolean("newSeed", false));
     });
 
     socket.on(Events.ROOM_VOTE_FAILED, args -> {
@@ -930,7 +951,17 @@ public class TascadeClient {
     JSONObject race = data.optJSONObject("race");
     if (race == null) return;
     String raceId = race.optString("raceId", null);
-    if (!RunState.isRoom() || !Objects.equals(raceId, RoomState.raceId)) {
+    boolean sameRace = Objects.equals(raceId, RoomState.raceId);
+    // the seed changed while the connection was down, and the new race hasn't started yet
+    if (RunState.isRoom() && !sameRace && race.isNull("raceElapsedMs")) {
+      awaitingRunRestore = false;
+      roomRaceDone = false;
+      RoomState.startRace(raceId, race.optJSONArray("players"));
+      RunState.matchId = raceId;
+      startWorldFromSeed(race, false, true);
+      return;
+    }
+    if (!RunState.isRoom() || !sameRace) {
       if (!race.optBoolean("finished", false) && !roomRaceDone) queueOrEmit(Events.ROOM_FORFEIT);
       return;
     }
@@ -1143,10 +1174,10 @@ public class TascadeClient {
       voteLocally(RunState.Vote.SEED);
       queueOrEmit(Events.MATCH_SEED_VOTE);
     } else if (RunState.isSolo()) {
-      if (RunState.soloSeedRequestedAtMs > 0) return;
+      if (RunState.soloSeedRequestedAtMs > 0 || RunState.seedChangePending) return;
       RunState.soloSeedRequestedAtMs = System.currentTimeMillis();
       MatchSounds.voteAgreed();
-      queueOrEmit(Events.SOLO_SEED_CHANGE, soloOptions());
+      queueOrEmit(Events.SOLO_SEED_CHANGE, soloOptions().put("wait", TascadeConfig.spectateOnSeedChange()));
     }
   }
 
@@ -1199,8 +1230,25 @@ public class TascadeClient {
     queueOrEmit(Events.CHAT_MESSAGE, payload);
   }
 
+  private void awaitNewSeed(boolean spectate) {
+    if (!RunState.isRunning()) return;
+    RunState.seedChangePending = true;
+    if (!spectate || !TascadeConfig.spectateOnSeedChange()) return;
+    MinecraftClient mc = MinecraftClient.getInstance();
+    mc.execute(() -> RunFinish.makeSpectator(mc));
+  }
+
+  // what happens in the old world doesn't count anymore
+  public boolean leavingWorld() {
+    return RunState.seedChangePending || worldStartPending();
+  }
+
+  private boolean reportsRace() {
+    return RunState.isVersus() && !leavingWorld();
+  }
+
   public void sendSplit(String name, long rta, long igt) {
-    if (!RunState.isVersus()) return;
+    if (!reportsRace()) return;
     JSONObject split = new JSONObject();
     split.put("name", name);
     split.put("rta", rta);
@@ -1211,7 +1259,7 @@ public class TascadeClient {
   }
 
   public void sendGoal(String goal, long rta) {
-    if (!RunState.isVersus()) return;
+    if (!reportsRace()) return;
     JSONObject payload = new JSONObject();
     payload.put("goal", goal);
     payload.put("rta", rta);
@@ -1219,7 +1267,7 @@ public class TascadeClient {
   }
 
   public void sendAdvancement(String advancement, String category, long rta) {
-    if (!RunState.isVersus()) return;
+    if (!reportsRace()) return;
     JSONObject payload = new JSONObject();
     payload.put("advancement", advancement);
     payload.put("category", category);
@@ -1392,6 +1440,7 @@ public class TascadeClient {
   }
 
   public void onRunCompleted(long rta) {
+    if (leavingWorld()) return;
     MinecraftClient mc = MinecraftClient.getInstance();
     if (RunState.isRunning()) ReplayRecorder.runCompleted(rta);
     if (RunState.isRanked()) {
@@ -1756,6 +1805,11 @@ public class TascadeClient {
   private static String seedId(JSONObject seed) {
     if (seed == null) return null;
     return seed.has("id") ? String.valueOf(seed.get("id")) : seed.optString("overworld_seed", null);
+  }
+
+  private boolean seedChangedOffline(JSONObject restored) {
+    JSONObject seed = restored.optJSONObject("seed");
+    return seed != null && currentSeed != null && !Objects.equals(seedId(seed), seedId(currentSeed));
   }
 
   private void checkLeftRun() {
@@ -2170,6 +2224,7 @@ public class TascadeClient {
     // on the socket thread: the opponent's first progress can beat our next tick
     RunState.opponentWorldProgress = -1;
     MinecraftClient mc = MinecraftClient.getInstance();
+    StartTransition.start();
     pendingWorldStart.set(() -> {
       try {
         // the player left the room between the server's start and this tick
@@ -2189,6 +2244,7 @@ public class TascadeClient {
           RunState.seedChanging = false;
         }
         RunState.clearVote();
+        RunState.seedChangePending = false;
         RunState.soloSeedRequestedAtMs = 0;
         soloFinishUnanswered = false;
         // armed only once the old world is gone, or a tick could report ready for it
@@ -2231,7 +2287,7 @@ public class TascadeClient {
     if (RunState.waitingForRaceStart || RunState.raceStartedAtMs <= 0) return "The race hasn't started yet.";
     if (currentSeed == null) return "This run's seed isn't known here, so its world can't be made again.";
     if (RunState.seedChanging || RunState.soloSeedRequestedAtMs > 0 || pendingWorldStart.get() != null
-            || (RunState.pendingVote == RunState.Vote.SEED && RunState.voteAgreed)) {
+            || RunState.seedChangePending || (RunState.pendingVote == RunState.Vote.SEED && RunState.voteAgreed)) {
       return "A new world is already on its way.";
     }
     return null;
@@ -2293,7 +2349,12 @@ public class TascadeClient {
     StandardSettingsCompat.afterNewWorld(worldName);
   }
 
+  public boolean worldStartPending() {
+    return pendingWorldStart.get() != null;
+  }
+
   public void startPendingWorld() {
+    if (StartTransition.slidingIn()) return;
     if (BackgroundSave.running()) return;
     Runnable start = pendingWorldStart.getAndSet(null);
     if (start != null) start.run();

@@ -56,8 +56,8 @@ public abstract class TascadeScreen extends Screen {
                 regionWidth, regionHeight, imageWidth, imageHeight);
     }
 
-    protected void enableScissor(int x, int y, int width, int height) {
-        Window window = this.client.getWindow();
+    protected static void enableScissor(int x, int y, int width, int height) {
+        Window window = MinecraftClient.getInstance().getWindow();
         double scale = window.getScaleFactor();
         GL11.glEnable(GL11.GL_SCISSOR_TEST);
         GL11.glScissor((int) Math.round(x * scale), (int) Math.round(window.getFramebufferHeight() - (y + height) * scale),

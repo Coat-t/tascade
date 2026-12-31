@@ -64,6 +64,7 @@ public final class Events {
   public static final String SOLO_STARTED             = "solo:started";
   public static final String SOLO_FINISHED            = "solo:finished";
   public static final String SOLO_ABANDONED           = "solo:abandoned";
+  public static final String SOLO_SEED_PASSED         = "solo:seed_passed";
   public static final String SOLO_SEED_CHANGED        = "solo:seed_changed";
   public static final String SOLO_RESTORED            = "solo:restored";
   public static final String SEED_CHANGE_VOTING       = "match:seed_voting";
