@@ -108,6 +108,7 @@ public final class ReplayRecorder {
     private static volatile Armed armed;
     private static volatile Session session;
     private static volatile AwaitingResult awaitingResult;
+    private static volatile AwaitingResult awaitingRunId;
     private static final Set<Class<?>> failedPackets = Collections.synchronizedSet(new HashSet<>());
 
     private ReplayRecorder() {}
@@ -280,6 +281,7 @@ public final class ReplayRecorder {
     }
 
     public static void runCompleted(long rta) {
+        awaitingRunId = null;
         Session current = session;
         if (current == null) return;
         current.meta.put("finalRtaMs", rta);
@@ -307,6 +309,19 @@ public final class ReplayRecorder {
             ReplayFile.rewriteMeta(waiting.path, waiting.meta);
         } catch (IOException e) {
             LOGGER.warn("Couldn't write the match result into {}", waiting.path.getFileName(), e);
+        }
+    }
+
+    public static void soloSaved(String runId, double ppAwarded) {
+        AwaitingResult waiting = awaitingRunId;
+        awaitingRunId = null;
+        if (waiting == null || runId == null) return;
+        waiting.meta.put("runId", runId);
+        waiting.meta.put("ppAwarded", ppAwarded);
+        try {
+            ReplayFile.rewriteMeta(waiting.path, waiting.meta);
+        } catch (IOException e) {
+            LOGGER.warn("Couldn't write the run's id into {}", waiting.path.getFileName(), e);
         }
     }
 
@@ -340,6 +355,9 @@ public final class ReplayRecorder {
         current.writer.finish(meta, keep);
         if (keep && outcome == Outcome.FINISHED) {
             awaitingResult = new AwaitingResult(current.writer.path(), meta, meta.optString("matchId", null));
+        }
+        if (keep && outcome == Outcome.COMPLETED) {
+            awaitingRunId = new AwaitingResult(current.writer.path(), meta, null);
         }
     }
 
