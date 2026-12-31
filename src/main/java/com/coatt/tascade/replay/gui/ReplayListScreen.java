@@ -21,6 +21,7 @@ import org.json.JSONObject;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 
 import static com.coatt.tascade.screen.TextTable.cell;
@@ -37,7 +38,9 @@ public final class ReplayListScreen extends TascadeScreen {
 
     private final Screen parent;
     private final TableScroll scroll = new TableScroll();
-    private List<ReplayStorage.Entry> entries;
+    private List<ReplayStorage.Entry> saved;
+    // a match with both players' replays is one of these
+    private final List<ReplayStorage.Entry> entries = new ArrayList<>();
     private TextTable table;
     private int selected = -1;
     private int lastClickedRow = -1;
@@ -56,7 +59,12 @@ public final class ReplayListScreen extends TascadeScreen {
 
     @Override
     protected void init() {
-        entries = ReplayStorage.list();
+        saved = ReplayStorage.list();
+        entries.clear();
+        for (ReplayStorage.Entry entry : saved) {
+            ReplayStorage.Entry opponent = entry.opponentReplay(saved);
+            if (opponent == null || isMine(entry) || !isMine(opponent) && !entries.contains(opponent)) entries.add(entry);
+        }
         if (selected >= entries.size()) selected = -1;
         int y = this.height - 30;
         int buttonWidth = Math.min(MAX_BUTTON_WIDTH, (this.width - 2 * LEFT - 3 * GAP) / 4);
@@ -79,18 +87,23 @@ public final class ReplayListScreen extends TascadeScreen {
 
     private void updateButtons() {
         boolean any = selected >= 0 && selected < entries.size();
-        Path opponent = any ? entries.get(selected).opponentReplay(entries) : null;
+        ReplayStorage.Entry opponent = any ? entries.get(selected).opponentReplay(saved) : null;
         watchButton.active = any && ReplayPlayer.watchBlocked(this.client) == null;
         watchButton.setMessage(new LiteralText(opponent != null ? "Watch both" : "Watch"));
         opponentButton.visible = any && opponent == null && downloadError == null && entries.get(selected).hasOpponent();
         deleteButton.active = any;
-        deleteButton.setMessage(new LiteralText(confirmingDelete ? "Really delete?" : "Delete"));
+        deleteButton.setMessage(new LiteralText(!confirmingDelete ? "Delete" : opponent != null ? "Delete both?" : "Really delete?"));
+    }
+
+    private boolean isMine(ReplayStorage.Entry entry) {
+        return this.client.getSession().getUsername().equals(entry.meta.optString("playerName"));
     }
 
     private void watch() {
         if (selected < 0 || selected >= entries.size() || ReplayPlayer.watchBlocked(this.client) != null) return;
         ReplayStorage.Entry entry = entries.get(selected);
-        ReplayPlayer.open(this.client, entry.path, entry.opponentReplay(entries), this);
+        ReplayStorage.Entry opponent = entry.opponentReplay(saved);
+        ReplayPlayer.open(this.client, entry.path, opponent != null ? opponent.path : null, this);
     }
 
     private void updateDownload() {
@@ -117,7 +130,10 @@ public final class ReplayListScreen extends TascadeScreen {
             return;
         }
         confirmingDelete = false;
-        ReplayStorage.delete(entries.get(selected).path);
+        ReplayStorage.Entry entry = entries.get(selected);
+        ReplayStorage.Entry opponent = entry.opponentReplay(saved);
+        ReplayStorage.delete(entry.path);
+        if (opponent != null) ReplayStorage.delete(opponent.path);
         selected = -1;
         init(this.client, this.width, this.height);
     }
@@ -172,13 +188,15 @@ public final class ReplayListScreen extends TascadeScreen {
         if (meta.has("opponentName")) {
             // your own name only takes up room, someone else's replay needs theirs
             String player = meta.optString("playerName", "Player");
-            mode = (player.equals(this.client.getSession().getUsername()) ? "" : player + " ") + "vs " + meta.optString("opponentName");
+            mode = (isMine(entry) ? "" : player + " ") + "vs " + meta.optString("opponentName");
         }
         String result = entry.complete ? ReplayControlScreen.outcome(meta) : "Cut off";
         int resultColor = resultColor(meta.optString("outcome", ""), entry.complete);
         String time = meta.has("finalRtaMs") ? RunLabels.time(meta.optLong("finalRtaMs")) : "";
         String length = meta.has("durationMs") ? RunLabels.clock(meta.optLong("durationMs")) : "";
-        String size = String.format("%.1f MB", entry.sizeBytes / (1024.0 * 1024.0));
+        ReplayStorage.Entry opponent = entry.opponentReplay(saved);
+        long bytes = entry.sizeBytes + (opponent != null ? opponent.sizeBytes : 0);
+        String size = String.format("%.1f MB", bytes / (1024.0 * 1024.0));
         return new TextTable.Cell[] {
                 cell(when, Colors.MUTED),
                 cell(mode, Colors.TEXT),

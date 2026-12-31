@@ -59,7 +59,12 @@ public final class ReplayStorage {
 
     // null if it isn't here
     public static Path find(List<Entry> entries, boolean ranked, String gameId, String playerUuid) {
-        for (Entry entry : entries) if (entry.complete && isOf(entry.meta, ranked, gameId, playerUuid)) return entry.path;
+        Entry found = findEntry(entries, ranked, gameId, playerUuid);
+        return found != null ? found.path : null;
+    }
+
+    private static Entry findEntry(List<Entry> entries, boolean ranked, String gameId, String playerUuid) {
+        for (Entry entry : entries) if (entry.complete && isOf(entry.meta, ranked, gameId, playerUuid)) return entry;
         return null;
     }
 
@@ -83,8 +88,8 @@ public final class ReplayStorage {
         }
 
         // the other player's replay of the same match, null if it isn't here
-        public Path opponentReplay(List<Entry> entries) {
-            return hasOpponent() ? find(entries, true, meta.optString("matchId"), meta.optString("opponentUuid")) : null;
+        public Entry opponentReplay(List<Entry> entries) {
+            return hasOpponent() ? findEntry(entries, true, meta.optString("matchId"), meta.optString("opponentUuid")) : null;
         }
     }
 
