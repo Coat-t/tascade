@@ -17,6 +17,7 @@ import net.minecraft.client.gui.screen.recipebook.RecipeBookProvider;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.recipe.book.RecipeBook;
+import net.minecraft.item.ItemStack;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.ScreenHandlerType;
 import net.minecraft.screen.slot.Slot;
@@ -100,6 +101,18 @@ final class RecordedScreenView {
         } finally {
             RenderSystem.popMatrix();
         }
+    }
+
+    // the crafting grid is only recorded while their inventory is open
+    void fillInventory(ScreenHandler handler, Tracks tracks, double time) {
+        Tracks.ScreenState state = tracks.screens.at((int) time);
+        boolean open = state != null && state.info.kind == RecordCodec.SCREEN_HANDLED && ReplayScreens.INVENTORY.equals(state.info.type);
+        PlayerInventory own = client.player != null ? client.player.inventory : null;
+        for (int i = 0; i < handler.slots.size(); i++) {
+            Slot slot = handler.slots.get(i);
+            if (slot.inventory != own) slot.setStack(open && i < state.slots.length ? state.slots[i] : ItemStack.EMPTY);
+        }
+        if (own != null) own.setCursorStack(ItemStack.EMPTY);
     }
 
     private Screen build(RecordCodec.ScreenInfo info) {
