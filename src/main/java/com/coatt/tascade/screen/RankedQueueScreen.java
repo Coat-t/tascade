@@ -51,13 +51,13 @@ public class RankedQueueScreen extends TascadeScreen implements MatchChatDock {
                 130,
                 20,
                 new LiteralText("Queue in Background"),
-                buttonWidget -> this.client.openScreen(parent)
+                buttonWidget -> onClose()
         ));
     }
 
     @Override
     public void onClose() {
-        cancel();
+        this.client.openScreen(this.parent);
     }
 
     public void cancel() {

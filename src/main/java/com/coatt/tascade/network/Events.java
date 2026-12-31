@@ -47,6 +47,8 @@ public final class Events {
   public static final String SOLO_RACE_STARTED    = "solo:race_started";
   public static final String SEAL_UPDATE          = "seal:update";
   public static final String SEAL_MISMATCH        = "seal:mismatch";
+  public static final String REPLAY_UPLOAD        = "replay:upload";
+  public static final String REPLAY_UPLOADED      = "replay:uploaded";
   // server → client
   public static final String AUTH_CHALLENGE           = "auth:challenge";
   public static final String AUTH_SUCCESS             = "auth:success";
