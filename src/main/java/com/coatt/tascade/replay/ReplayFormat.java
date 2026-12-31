@@ -19,7 +19,7 @@ package com.coatt.tascade.replay;
 public final class ReplayFormat {
     public static final int MAGIC = 0x54435250; // "TCRP"
     public static final int END_MAGIC = 0x54435245; // "TCRE"
-    public static final short VERSION = 1;
+    public static final short VERSION = 2;
     public static final int HEADER_SIZE = 16;
     public static final byte BLOCK_TAG = (byte) 0xB1;
     public static final byte FOOTER_TAG = (byte) 0xF0;
@@ -55,6 +55,8 @@ public final class ReplayFormat {
     public static final int META = 16;
     public static final int SOUND = 17;
     public static final int BLOCK_PARTICLES = 18;
+    /** a chunk data or light PACKET that was already written, since version 2: varint how many of those came before the first one */
+    public static final int REPEAT = 19;
 
     private ReplayFormat() {}
 }

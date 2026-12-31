@@ -9,6 +9,7 @@ import com.coatt.tascade.replay.ReplayStorage;
 import com.coatt.tascade.replay.io.ReplayFile;
 import com.coatt.tascade.replay.io.ReplayWriter;
 import com.coatt.tascade.replay.play.FarChunks;
+import com.coatt.tascade.replay.play.RepeatedChunks;
 import com.coatt.tascade.replay.io.Records;
 import io.netty.buffer.Unpooled;
 import net.fabricmc.loader.api.FabricLoader;
@@ -183,7 +184,7 @@ public final class ReplayRecorder {
             }
             pending.meta.put("startedAtIso", Instant.ofEpochMilli(now).toString());
             Path path = ReplayStorage.newReplayPath(pending.meta.getString("mode"));
-            ReplayWriter writer = new ReplayWriter(path, now, new FarChunks());
+            ReplayWriter writer = new ReplayWriter(path, now, new FarChunks().andThen(new RepeatedChunks()));
             Session started = new Session(writer, connection, pending.meta, pending.ranked);
             PacketByteBuf metaRecord = new PacketByteBuf(Unpooled.buffer());
             RecordCodec.writeString(metaRecord, pending.meta.toString());
