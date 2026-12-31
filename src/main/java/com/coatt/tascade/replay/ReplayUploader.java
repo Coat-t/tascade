@@ -1,6 +1,5 @@
 package com.coatt.tascade.replay;
 
-import com.coatt.tascade.TascadeConfig;
 import com.coatt.tascade.network.Events;
 import com.coatt.tascade.network.RunState;
 import com.coatt.tascade.network.TascadeClient;
@@ -27,6 +26,7 @@ public final class ReplayUploader {
     private static final Logger LOGGER = LogManager.getLogger("Tascade/Replay");
     // same on backend
     private static final long UPLOAD_WINDOW_MS = 7L * 24 * 60 * 60 * 1000;
+    private static final long MAX_SOLO_MS = 30 * 60 * 1000;
     private static final int CONNECT_TIMEOUT_MS = 10_000;
     private static final int READ_TIMEOUT_MS = 60_000;
     private static final String UPLOADED = "uploaded";
@@ -42,12 +42,11 @@ public final class ReplayUploader {
     private ReplayUploader() {}
 
     public static void uploadPending() {
-        if (!TascadeConfig.replays().replayUpload) return;
         WORKER.execute(() -> {
             try {
                 for (ReplayStorage.Entry entry : pending()) {
                     // a race needs the connection more, the rest go after it
-                    if (RunState.isRunning() || !TascadeConfig.replays().replayUpload) return;
+                    if (RunState.isRunning()) return;
                     if (!upload(entry)) return;
                 }
             } catch (Exception e) {
@@ -61,25 +60,20 @@ public final class ReplayUploader {
         if (RunState.isRunning()) return pending;
         String me = TascadeClient.getInstance().getPlayerUuid();
         long oldest = System.currentTimeMillis() - UPLOAD_WINDOW_MS;
-        ReplayStorage.Entry bestSolo = null;
         for (ReplayStorage.Entry entry : ReplayStorage.list()) {
             JSONObject meta = entry.meta;
             if (!entry.complete || meta.optBoolean("cheats") || meta.optLong("endedAt") < oldest) continue;
             // the folder can hold other players' replays too
             if (me == null || !me.equalsIgnoreCase(meta.optString("playerUuid"))) continue;
-            if (ReplayStorage.isFinishedMatch(meta)) {
-                if (!meta.optBoolean(UPLOADED) && !refused.contains(entry.path)) pending.add(entry);
-            } else if (meta.has("runId") && (bestSolo == null || pp(entry) > pp(bestSolo))) {
-                bestSolo = entry;
-            }
+            if (meta.optBoolean(UPLOADED) || refused.contains(entry.path)) continue;
+            if (ReplayStorage.isFinishedMatch(meta) || isShortSolo(meta)) pending.add(entry);
         }
-        // the server only takes a player's best solo run
-        if (bestSolo != null && !bestSolo.meta.optBoolean(UPLOADED) && !refused.contains(bestSolo.path)) pending.add(bestSolo);
         return pending;
     }
 
-    private static double pp(ReplayStorage.Entry entry) {
-        return entry.meta.optDouble("ppAwarded", 0);
+    // only finished ones have an id
+    private static boolean isShortSolo(JSONObject meta) {
+        return meta.has("runId") && meta.optLong("finalRtaMs", MAX_SOLO_MS) < MAX_SOLO_MS;
     }
 
     // false if the server can't be reached, so the others wait too

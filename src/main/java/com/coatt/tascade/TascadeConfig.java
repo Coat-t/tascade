@@ -59,31 +59,7 @@ public final class TascadeConfig implements SpeedrunConfig {
     public String savedModifiers = "";
 
     @Config.Category("replays")
-    public boolean replaySoloCompleted = true;
-
-    @Config.Category("replays")
-    public boolean replaySoloAbandoned = false;
-
-    @Config.Category("replays")
-    public boolean replaySoloSeedChanged = false;
-
-    @Config.Category("replays")
-    public boolean replayRankedWon = true;
-
-    @Config.Category("replays")
-    public boolean replayRankedLost = true;
-
-    @Config.Category("replays")
-    public boolean replayRankedDrawn = true;
-
-    @Config.Category("replays")
-    public boolean replayRankedForfeited = true;
-
-    @Config.Category("replays")
-    public boolean replayRankedSeedChanged = true;
-
-    @Config.Category("replays")
-    public boolean replayUpload = false;
+    public boolean replayUnfinished = false;
 
     @Config.Category("replays")
     @Config.Numbers.Whole.Bounds(min = 1, max = 16)
