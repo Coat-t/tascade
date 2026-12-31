@@ -15,6 +15,7 @@ import org.json.JSONObject;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 public final class ReplayControlScreen extends Screen {
@@ -112,7 +113,8 @@ public final class ReplayControlScreen extends Screen {
         int goToWidth = MathHelper.clamp(goX - 4 - (x + 4), 40, 80);
         goToX = goX - 4 - goToWidth;
 
-        this.addButton(new ReplayButton(this.width - 66, 4, 62, null, "Exit replay", b -> player.exit()));
+        this.addButton(new ReplayButton(this.width - 66, 4, 62, null, "Exit", b -> player.exit()));
+        this.addButton(new ReplayButton(this.width - 130, 4, 62, null, "Settings", b -> player.openSettings(this)));
         splitsButton = this.addButton(new ReplayButton(this.width - 66, 26, 62, Icon.CHEVRON_DOWN, "Splits", b -> splitsOpen = !splitsOpen));
         allButton = this.addButton(new ReplayButton(this.width - 88, 26, Icon.EYE, "", null, b -> {
             allListed = !allListed;
@@ -233,12 +235,14 @@ public final class ReplayControlScreen extends Screen {
     private void renderKeys(MatrixStack matrices) {
         if (!keysOpen) return;
         int top = keysButton.y + 22;
-        int shown = Math.min(KEYS.length, Math.max(0, (this.height - 62 - top - 6) / 10));
+        List<String> keys = new ArrayList<>(Arrays.asList(KEYS));
+        keys.add(this.client.options.keyInventory.getBoundKeyLocalizedText().getString() + "  runner's inventory");
+        int shown = Math.min(keys.size(), Math.max(0, (this.height - 62 - top - 6) / 10));
         List<String> lines = new ArrayList<>();
         int widest = 0;
         int room = (splitsOpen ? splitsX : this.width) - 20;
         for (int i = 0; i < shown; i++) {
-            String line = this.textRenderer.trimToWidth(KEYS[i], room);
+            String line = this.textRenderer.trimToWidth(keys.get(i), room);
             lines.add(line);
             widest = Math.max(widest, this.textRenderer.getWidth(line));
         }
@@ -364,6 +368,10 @@ public final class ReplayControlScreen extends Screen {
             player.overlayShown = true;
             openGoTo(true);
             skipChar = true;
+            return true;
+        }
+        if (this.client.options.keyInventory.matchesKey(keyCode, scanCode)) {
+            player.openInventory(this);
             return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);

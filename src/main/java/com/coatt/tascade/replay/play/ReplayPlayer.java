@@ -9,6 +9,7 @@ import com.coatt.tascade.replay.RecordCodec;
 import com.coatt.tascade.replay.gui.Icon;
 import com.coatt.tascade.replay.gui.ReplayControlScreen;
 import com.coatt.tascade.replay.gui.ReplayHud;
+import com.coatt.tascade.replay.gui.ReplayInventoryScreen;
 import com.coatt.tascade.replay.gui.ReplayLoadingScreen;
 import com.coatt.tascade.replay.io.ReplayFile;
 import com.mojang.authlib.GameProfile;
@@ -25,6 +26,7 @@ import net.minecraft.client.gui.screen.DownloadingTerrainScreen;
 import net.minecraft.client.gui.screen.ProgressScreen;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.SleepingChatScreen;
+import net.minecraft.client.gui.screen.options.OptionsScreen;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.block.Block;
 import net.minecraft.client.render.Camera;
@@ -34,9 +36,11 @@ import net.minecraft.client.sound.TickableSoundInstance;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.network.ClientConnection;
 import net.minecraft.network.NetworkSide;
 import net.minecraft.network.NetworkState;
+import net.minecraft.screen.ScreenHandler;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
@@ -104,6 +108,8 @@ public final class ReplayPlayer {
     private boolean inFrame;
     boolean pov = true;
     boolean runnerSettings = true;
+    // Minecraft's own settings are open
+    private boolean inSettings;
     public boolean overlayShown = true;
     private final FreeCamera freeCamera = new FreeCamera();
     private long lastActionMs;
@@ -408,7 +414,9 @@ public final class ReplayPlayer {
     }
 
     public static boolean hidesNameTag(Entity entity) {
-        return active != null && active.pov && entity == active.view.runner();
+        if (active == null) return false;
+        if (active.client.currentScreen instanceof ReplayInventoryScreen && entity == active.runnerEntity()) return true;
+        return active.pov && entity == active.view.runner();
     }
 
     public static boolean hidesEntity(Entity entity) {
@@ -420,7 +428,8 @@ public final class ReplayPlayer {
     public static void renderHud(MatrixStack matrices, float delta) {
         ReplayPlayer player = active;
         if (player == null || player.client.world == null) return;
-        if (player.pov) player.screenView.render(matrices, player.tracks, player.time, delta);
+        boolean ownInventory = player.client.currentScreen instanceof ReplayInventoryScreen;
+        if (player.pov && !ownInventory) player.screenView.render(matrices, player.tracks, player.time, delta);
         if (!(player.client.currentScreen instanceof ReplayControlScreen)) ReplayHud.render(matrices, player);
     }
 
@@ -428,6 +437,7 @@ public final class ReplayPlayer {
 
     public static boolean writeViewerOptions(net.minecraft.client.options.GameOptions options) {
         ReplayPlayer player = active;
+        if (player != null && player.inSettings) player.checkSettings();
         if (player == null || writingOptions || !player.view.showsRunnerSettings()) return false;
         writingOptions = true;
         try {
@@ -461,6 +471,10 @@ public final class ReplayPlayer {
                 advance(target);
             }
             if (ghosts) updateGhostWorld();
+            if (inSettings) {
+                checkSettings();
+                inSettings = client.currentScreen != null && !(client.currentScreen instanceof ReplayControlScreen);
+            }
             view.frame(realMs);
         } catch (Exception e) {
             LOGGER.error("Replay frame failed", e);
@@ -846,16 +860,16 @@ public final class ReplayPlayer {
     }
 
     public String otherName() {
-        return ghosts && ghostOther ? meta.optString("playerName", "Runner") : companion.name();
+        return followsOther() ? meta.optString("playerName", "Runner") : companion.name();
     }
 
     public String watchedUuid() {
-        return (ghosts && ghostOther ? companion.meta : meta).optString("playerUuid");
+        return (followsOther() ? companion.meta : meta).optString("playerUuid");
     }
 
     // where the other player is, for the info panel
     public String otherStatus() {
-        RegistryKey<World> dimension = ghosts && ghostOther ? index.dimensionAt(time) : companion.dimensionAt(time);
+        RegistryKey<World> dimension = followsOther() ? index.dimensionAt(time) : companion.dimensionAt(time);
         return otherName() + ": " + (dimension == null ? "not in the race" : dimensionName(dimension));
     }
 
@@ -866,6 +880,7 @@ public final class ReplayPlayer {
             ghostOther = !ghostOther;
             updateGhostWorld();
             jumpToGhost();
+            view.snap(time);
             if (client.currentScreen instanceof ReplayControlScreen) client.openScreen(new ReplayControlScreen(this, false));
             action("Jumped to " + (ghostOther ? companion.meta : meta).optString("playerName", "Runner"));
             return;
@@ -884,6 +899,9 @@ public final class ReplayPlayer {
         other.overlayShown = overlayShown;
         active = other;
         activeConnection = other.connection;
+        // the join draws a frame without a player, which an inventory can't do without
+        boolean inventoryOpen = client.currentScreen instanceof ReplayInventoryScreen;
+        if (inventoryOpen) client.openScreen(null);
         // or the join would keep the camera, and with it the connection, of the replay being left
         client.player = null;
         try {
@@ -899,6 +917,7 @@ public final class ReplayPlayer {
             return;
         }
         if (client.currentScreen instanceof ReplayControlScreen) client.openScreen(new ReplayControlScreen(other, false));
+        if (inventoryOpen) other.openInventory(null);
         other.action(other.pov ? other.viewLabel() : "Following " + other.meta.optString("playerName", "Runner"));
     }
 
@@ -921,6 +940,20 @@ public final class ReplayPlayer {
         runnerSettings = !runnerSettings;
         if (!runnerSettings) view.restoreSettings();
         action(runnerSettings ? "Runner's settings on" : "Runner's settings off");
+    }
+
+    public void openSettings(Screen parent) {
+        inSettings = true;
+        checkSettings();
+        client.openScreen(new OptionsScreen(parent, client.options));
+    }
+
+    // the menu is for the viewer's settings, so the runner's only stay on while they're the same
+    private void checkSettings() {
+        if (!runnerSettings || view.settingsMatch(time)) return;
+        runnerSettings = false;
+        view.restoreSettings();
+        action("Runner's settings off");
     }
 
     public boolean usesRunnerSettings() {
@@ -947,6 +980,35 @@ public final class ReplayPlayer {
 
     public long msSinceAction() {
         return System.currentTimeMillis() - lastActionMs;
+    }
+
+    public void openInventory(Screen parent) {
+        if (client.player == null) return;
+        // theirs is built again if it's still open afterwards
+        screenView.reset();
+        client.openScreen(new ReplayInventoryScreen(this, client.player, parent));
+    }
+
+    public void fillInventoryScreen(ScreenHandler handler) {
+        screenView.fillInventory(handler, inventoryTracks(), inventoryTime(time));
+    }
+
+    // null when they aren't in the world
+    public LivingEntity runnerEntity() {
+        return followsOther() ? companion.entity() : view.runner();
+    }
+
+    private boolean followsOther() {
+        return ghosts && ghostOther;
+    }
+
+    // whose inventory can be opened: the followed player's in the ghost view
+    Tracks inventoryTracks() {
+        return followsOther() ? companion.index.tracks : tracks;
+    }
+
+    double inventoryTime(double t) {
+        return followsOther() ? t + companion.offset : t;
     }
 
     // the free camera
@@ -1218,6 +1280,9 @@ public final class ReplayPlayer {
         while (player.client.options.keyTogglePerspective.wasPressed()) {
             if (!player.pov || player.runnerSettings) continue;
             player.client.options.perspective = (player.client.options.perspective + 1) % 3;
+        }
+        while (player.client.options.keyInventory.wasPressed()) {
+            if (player.client.currentScreen == null) player.openInventory(null);
         }
     }
 }

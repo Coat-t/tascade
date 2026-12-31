@@ -111,7 +111,7 @@ final class RunnerView {
         if (cam == null) return;
         cam.pov = player.pov;
         RunnerBody.applyModelParts(tracks, cam, time);
-        ItemStack[] inventory = tracks.inventory.at(time);
+        ItemStack[] inventory = player.inventoryTracks().inventory.at((int) player.inventoryTime(time));
         if (inventory != null) RunnerBody.copyInventory(inventory, cam.inventory);
         RecordCodec.Vitals v = tracks.vitals.at(time);
         if (v == null) v = new RecordCodec.Vitals();
@@ -265,30 +265,69 @@ final class RunnerView {
         boolean heldItemTooltips;
         boolean hitboxes;
         boolean chunkBorders;
+
+        boolean matches(JSONObject s) {
+            return renderDistance == s.optInt("renderDistance", renderDistance)
+                    && Math.abs(entityDistance - s.optDouble("entityDistance", entityDistance)) < 0.001
+                    && Math.abs(brightness - s.optDouble("brightness", brightness)) < 0.001
+                    && viewBobbing == s.optBoolean("viewBobbing", viewBobbing)
+                    && attackIndicator.ordinal() == s.optInt("attackIndicator", attackIndicator.ordinal())
+                    && particles.ordinal() == s.optInt("particles", particles.ordinal())
+                    && entityShadows == s.optBoolean("entityShadows", entityShadows)
+                    && clouds.ordinal() == s.optInt("clouds", clouds.ordinal());
+        }
+
+        void takeMenuSettings(Saved from) {
+            renderDistance = from.renderDistance;
+            entityDistance = from.entityDistance;
+            brightness = from.brightness;
+            viewBobbing = from.viewBobbing;
+            attackIndicator = from.attackIndicator;
+            particles = from.particles;
+            entityShadows = from.entityShadows;
+            clouds = from.clouds;
+        }
+    }
+
+    private Saved currentSettings() {
+        GameOptions o = client.options;
+        Saved current = new Saved();
+        current.renderDistance = o.viewDistance;
+        current.entityDistance = o.entityDistanceScaling;
+        current.brightness = o.gamma;
+        current.viewBobbing = o.bobView;
+        current.perspective = o.perspective;
+        current.attackIndicator = o.attackIndicator;
+        current.particles = o.particles;
+        current.entityShadows = o.entityShadows;
+        current.clouds = o.cloudRenderMode;
+        current.debug = o.debugEnabled;
+        current.pieChart = o.debugProfilerEnabled;
+        current.tpsGraph = o.debugTpsEnabled;
+        current.advancedTooltips = o.advancedItemTooltips;
+        current.heldItemTooltips = o.heldItemTooltips;
+        current.hitboxes = client.getEntityRenderManager().shouldRenderHitboxes();
+        current.chunkBorders = ((DebugRendererAccessor) client.debugRenderer).tascade$showsChunkBorder();
+        return current;
+    }
+
+    // whether the viewer's settings are the runner's, going by those in Minecraft's settings menu
+    boolean settingsMatch(double time) {
+        JSONObject recorded = tracks.settings.at((int) time);
+        if (recorded == null) return true;
+        Saved current = currentSettings();
+        if (saved == null) return current.matches(recorded);
+        if (!saved.matches(appliedSettings)) return false;
+        if (current.matches(appliedSettings)) return true;
+        // changed in the menu just now: that's the viewer's setting from here on
+        saved.takeMenuSettings(current);
+        return false;
     }
 
     private void applySettings(JSONObject s) {
         if (s == null || s == appliedSettings) return;
         GameOptions o = client.options;
-        if (saved == null) {
-            saved = new Saved();
-            saved.renderDistance = o.viewDistance;
-            saved.entityDistance = o.entityDistanceScaling;
-            saved.brightness = o.gamma;
-            saved.viewBobbing = o.bobView;
-            saved.perspective = o.perspective;
-            saved.attackIndicator = o.attackIndicator;
-            saved.particles = o.particles;
-            saved.entityShadows = o.entityShadows;
-            saved.clouds = o.cloudRenderMode;
-            saved.debug = o.debugEnabled;
-            saved.pieChart = o.debugProfilerEnabled;
-            saved.tpsGraph = o.debugTpsEnabled;
-            saved.advancedTooltips = o.advancedItemTooltips;
-            saved.heldItemTooltips = o.heldItemTooltips;
-            saved.hitboxes = client.getEntityRenderManager().shouldRenderHitboxes();
-            saved.chunkBorders = ((DebugRendererAccessor) client.debugRenderer).tascade$showsChunkBorder();
-        }
+        if (saved == null) saved = currentSettings();
         appliedSettings = s;
         setRenderDistance(s.optInt("renderDistance", o.viewDistance));
         o.entityDistanceScaling = (float) s.optDouble("entityDistance", o.entityDistanceScaling);

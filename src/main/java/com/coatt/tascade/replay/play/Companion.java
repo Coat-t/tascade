@@ -2,6 +2,7 @@ package com.coatt.tascade.replay.play;
 
 import com.coatt.tascade.replay.io.ReplayFile;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.OtherClientPlayerEntity;
 import net.minecraft.entity.Entity;
 import net.minecraft.network.packet.s2c.play.PlayerListS2CPacket;
 import net.minecraft.util.Hand;
@@ -35,6 +36,10 @@ final class Companion {
         this.meta = ReplayPlayer.metaOf(file, index);
         this.offset = offset;
         this.body = new RunnerBody(client, index, ReplayPlayer.profileOf(meta), ENTITY_ID, meta);
+    }
+
+    OtherClientPlayerEntity entity() {
+        return body.entity;
     }
 
     String name() {
