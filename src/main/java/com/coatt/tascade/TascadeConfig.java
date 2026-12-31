@@ -44,6 +44,9 @@ public final class TascadeConfig implements SpeedrunConfig {
     public int pauseMenuCooldown = 1;
 
     @Config.Category("display")
+    public boolean openOnLaunch = true;
+
+    @Config.Category("display")
     public RaceHudMode raceHud = RaceHudMode.ON;
 
     @Config.Category("display")
@@ -142,6 +145,10 @@ public final class TascadeConfig implements SpeedrunConfig {
 
     public static boolean cheats() {
         return instance != null && instance.cheats;
+    }
+
+    public static boolean openOnLaunch() {
+        return instance == null || instance.openOnLaunch;
     }
 
     public static boolean discordPresence() {

@@ -16,7 +16,7 @@
 		"seal.RegionFileMixin", "seal.PersistentStateMixin", "seal.WorldSaveHandlerMixin", "seal.LevelStorageSessionMixin"
 	],
 	"client": [
-		"TitleScreenMixin", "MinecraftClientMixin", "GameMenuScreenMixin", "ClientPlayerEntityMixin", "GameRendererMixin", "KeyboardMixin", "InGameHudMixin", "PlayerListHudMixin", "ClientPlayNetworkHandlerMixin",
+		"TitleScreenMixin", "SplashScreenMixin", "MinecraftClientMixin", "GameMenuScreenMixin", "ClientPlayerEntityMixin", "GameRendererMixin", "KeyboardMixin", "InGameHudMixin", "PlayerListHudMixin", "ClientPlayNetworkHandlerMixin",
 		"MouseMixin", "ChatHudMixin", "KeyBindingMixin",
 		"ClientConnectionMixin", "ClientPlayerInteractionManagerMixin", "ClientAdvancementManagerMixin", "CameraMixin",
 		"EntityRenderDispatcherMixin", "GameOptionsMixin", "SoundManagerMixin", "SoundSystemMixin", "ParticleManagerMixin",
