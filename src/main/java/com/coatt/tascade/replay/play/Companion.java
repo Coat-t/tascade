@@ -3,7 +3,6 @@ package com.coatt.tascade.replay.play;
 import com.coatt.tascade.replay.io.ReplayFile;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.OtherClientPlayerEntity;
-import net.minecraft.entity.Entity;
 import net.minecraft.network.packet.s2c.play.PlayerListS2CPacket;
 import net.minecraft.util.Hand;
 import net.minecraft.util.registry.RegistryKey;
@@ -12,13 +11,10 @@ import org.json.JSONObject;
 
 import java.io.IOException;
 
-// the other player of the same match, shown inside the replay being watched. only their body: the blocks they changed are in their own world
+// the other player of the same match, shown next to the watched one in the ghost view
 final class Companion {
     // next to the camera's, far from any real entity's
     private static final int ENTITY_ID = ReplayPlayer.CAMERA_ENTITY_ID - 1;
-
-    // both start on the same spot, where this one's body would fill the view
-    private static final double HIDE_DISTANCE = 1.5;
 
     final ReplayFile file;
     final ReplayIndex index;
@@ -76,10 +72,6 @@ final class Companion {
         swingCursor = index.tracks.swings.indexAt((int) time + offset) + 1;
         if (isHere(time)) body.snap(time + offset);
         else body.remove();
-    }
-
-    boolean isInTheWay(Entity entity) {
-        return entity == body.entity && client.player != null && client.player.squaredDistanceTo(entity) < HIDE_DISTANCE * HIDE_DISTANCE;
     }
 
     void outline(boolean outlined) {
