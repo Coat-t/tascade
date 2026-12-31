@@ -1,6 +1,5 @@
 package com.coatt.tascade.replay;
 
-import com.coatt.tascade.TascadeConfig;
 import com.coatt.tascade.network.Events;
 import com.coatt.tascade.network.RunState;
 import com.coatt.tascade.network.TascadeClient;
@@ -42,12 +41,11 @@ public final class ReplayUploader {
     private ReplayUploader() {}
 
     public static void uploadPending() {
-        if (!TascadeConfig.replays().replayUpload) return;
         WORKER.execute(() -> {
             try {
                 for (ReplayStorage.Entry entry : pending()) {
                     // a race needs the connection more, the rest go after it
-                    if (RunState.isRunning() || !TascadeConfig.replays().replayUpload) return;
+                    if (RunState.isRunning()) return;
                     if (!upload(entry)) return;
                 }
             } catch (Exception e) {

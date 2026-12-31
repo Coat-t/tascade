@@ -62,9 +62,6 @@ public final class TascadeConfig implements SpeedrunConfig {
     public boolean replayUnfinished = false;
 
     @Config.Category("replays")
-    public boolean replayUpload = true;
-
-    @Config.Category("replays")
     @Config.Numbers.Whole.Bounds(min = 1, max = 16)
     public int replaySoundMaxSpeed = 4;
 
