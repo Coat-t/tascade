@@ -2,6 +2,7 @@ package com.coatt.tascade.mixin;
 
 import com.coatt.tascade.chat.MatchChatOverlay;
 import com.coatt.tascade.replay.play.ReplayPlayer;
+import com.coatt.tascade.screen.StartTransition;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.Mouse;
 import net.minecraft.client.util.Window;
@@ -24,6 +25,10 @@ public abstract class MouseMixin {
   @Inject(at = @At("HEAD"), method = "onMouseButton", cancellable = true)
   private void tascade$onMouseButton(long window, int button, int action, int mods, CallbackInfo ci) {
     if (action != GLFW.GLFW_PRESS) return;
+    if (StartTransition.slidingIn()) {
+      ci.cancel();
+      return;
+    }
     MinecraftClient client = MinecraftClient.getInstance();
     if (MatchChatOverlay.onMouseClick(client, tascade$scaledX(client), tascade$scaledY(client), button)) ci.cancel();
   }

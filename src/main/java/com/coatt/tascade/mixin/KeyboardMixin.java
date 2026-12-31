@@ -7,6 +7,7 @@ import com.coatt.tascade.network.RunState;
 import com.coatt.tascade.network.TascadeClient;
 import com.coatt.tascade.replay.play.ReplayPlayer;
 import com.coatt.tascade.screen.RankedQueueScreen;
+import com.coatt.tascade.screen.StartTransition;
 import net.minecraft.client.Keyboard;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.options.GameOptions;
@@ -27,6 +28,11 @@ public abstract class KeyboardMixin {
 
   @Inject(at = @At("HEAD"), method = "onKey", cancellable = true)
   private void tascade$onKey(long window, int key, int scancode, int action, int modifiers, CallbackInfo ci) {
+    // only presses, so a held key still gets released
+    if (action == GLFW.GLFW_PRESS && StartTransition.slidingIn()) {
+      ci.cancel();
+      return;
+    }
     MinecraftClient client = MinecraftClient.getInstance();
     if (ReplayPlayer.onKey(key, action, modifiers)) {
       ci.cancel();

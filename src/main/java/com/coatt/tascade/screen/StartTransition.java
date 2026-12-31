@@ -15,7 +15,7 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.MathHelper;
 import org.lwjgl.opengl.GL11;
 
-// slides over the menu when a run starts, and away again once its world is loading
+// slides over everything when a run starts or changes seed, and away again once the world is loading
 @Environment(EnvType.CLIENT)
 public final class StartTransition {
     private static final long SLIDE_MS = 550;
@@ -69,8 +69,8 @@ public final class StartTransition {
     }
 
     private static boolean worldLoading(MinecraftClient client) {
-        return !TascadeClient.getInstance().worldStartPending()
-                && !(client.currentScreen instanceof SaveLevelScreen) && !(client.currentScreen instanceof ProgressScreen);
+        return !TascadeClient.getInstance().worldStartPending() && !(client.currentScreen instanceof SaveLevelScreen)
+                && !(client.currentScreen instanceof ProgressScreen) && !(client.currentScreen instanceof SeedChangeScreen);
     }
 
     private static void draw(MinecraftClient client, long elapsed, boolean away) {

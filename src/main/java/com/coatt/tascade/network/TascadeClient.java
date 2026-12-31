@@ -1192,8 +1192,13 @@ public class TascadeClient {
     queueOrEmit(Events.CHAT_MESSAGE, payload);
   }
 
+  // until the new world starts, what happens in the old one doesn't count
+  private boolean reportsRace() {
+    return RunState.isVersus() && !worldStartPending();
+  }
+
   public void sendSplit(String name, long rta, long igt) {
-    if (!RunState.isVersus()) return;
+    if (!reportsRace()) return;
     JSONObject split = new JSONObject();
     split.put("name", name);
     split.put("rta", rta);
@@ -1204,7 +1209,7 @@ public class TascadeClient {
   }
 
   public void sendGoal(String goal, long rta) {
-    if (!RunState.isVersus()) return;
+    if (!reportsRace()) return;
     JSONObject payload = new JSONObject();
     payload.put("goal", goal);
     payload.put("rta", rta);
@@ -1212,7 +1217,7 @@ public class TascadeClient {
   }
 
   public void sendAdvancement(String advancement, String category, long rta) {
-    if (!RunState.isVersus()) return;
+    if (!reportsRace()) return;
     JSONObject payload = new JSONObject();
     payload.put("advancement", advancement);
     payload.put("category", category);
@@ -1385,6 +1390,7 @@ public class TascadeClient {
   }
 
   public void onRunCompleted(long rta) {
+    if (worldStartPending()) return;
     MinecraftClient mc = MinecraftClient.getInstance();
     if (RunState.isRunning()) ReplayRecorder.runCompleted(rta);
     if (RunState.isRanked()) {
@@ -2150,7 +2156,7 @@ public class TascadeClient {
     // on the socket thread: the opponent's first progress can beat our next tick
     RunState.opponentWorldProgress = -1;
     MinecraftClient mc = MinecraftClient.getInstance();
-    if (!seedChange) StartTransition.start();
+    StartTransition.start();
     pendingWorldStart.set(() -> {
       try {
         // the player left the room between the server's start and this tick
