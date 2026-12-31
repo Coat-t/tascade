@@ -75,6 +75,8 @@ public abstract class GameMenuScreenMixin extends Screen {
     tascade$resetWorldButton = null;
     tascade$exitRunButton = null;
 
+    if (RunState.isRunning() || RunFinish.inTitlePhase()) tascade$removeFastResetButton();
+
     if (RunState.isRoom()) {
       tascade$addRoomControls();
     } else if (RunState.isRunning()) {
@@ -113,6 +115,14 @@ public abstract class GameMenuScreenMixin extends Screen {
       if (lanButton != null) lanButton.active = false;
     }
     tascade$holdDuringCooldown();
+  }
+
+  // FastReset's own way out skips the forfeit cooldown and the confirmations. its old versions used the second key
+  @Unique
+  private void tascade$removeFastResetButton() {
+    AbstractButtonWidget quitButton = tascade$find("fast_reset.menu.quitWorld", "menu.quitWorld");
+    this.buttons.remove(quitButton);
+    this.children.remove(quitButton);
   }
 
   // only ever disables, so buttons locked for other reasons stay locked
