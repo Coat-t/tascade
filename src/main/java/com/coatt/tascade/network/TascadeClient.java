@@ -14,6 +14,7 @@ import com.coatt.tascade.modifier.ModifierEffects;
 import com.coatt.tascade.modifier.RunModifiers;
 import com.coatt.tascade.replay.ReplayUploader;
 import com.coatt.tascade.replay.record.ReplayRecorder;
+import com.coatt.tascade.world.BackgroundSave;
 import com.coatt.tascade.world.RunWorldOpening;
 import com.coatt.tascade.world.WorldSeeds;
 import com.coatt.tascade.world.WorldSnapshot;
@@ -2293,6 +2294,7 @@ public class TascadeClient {
   }
 
   public void startPendingWorld() {
+    if (BackgroundSave.running()) return;
     Runnable start = pendingWorldStart.getAndSet(null);
     if (start != null) start.run();
   }
