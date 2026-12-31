@@ -25,6 +25,7 @@ import net.minecraft.text.LiteralText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.registry.Registry;
+import org.lwjgl.opengl.GL11;
 
 final class RecordedScreenView {
     private static boolean capturing;
@@ -77,6 +78,7 @@ final class RecordedScreenView {
         int mouseX = cursorKnown ? Math.round(cursor[0]) : recordedWidth / 2;
         int mouseY = cursorKnown ? Math.round(cursor[1]) : recordedHeight / 2;
 
+        clearDepth();
         RenderSystem.pushMatrix();
         RenderSystem.translatef(offsetX, offsetY, 0);
         RenderSystem.scalef(scale, scale, 1);
@@ -89,6 +91,7 @@ final class RecordedScreenView {
                     if (screen instanceof RecipeBookProvider) ((RecipeBookProvider) screen).refreshRecipeBook();
                 }
                 screen.render(matrices, mouseX, mouseY, delta);
+                clearDepth();
                 drawClicks(matrices, handled, tracks, time, state.openedAt);
             } else if (screen != null) {
                 screen.render(matrices, mouseX, mouseY, delta);
@@ -226,5 +229,10 @@ final class RecordedScreenView {
         for (int r = 0; r < widths.length; r++) {
             DrawableHelper.fill(matrices, x + offsets[r], y + r, x + offsets[r] + widths[r], y + r + 1, 0xFFFFFFFF);
         }
+    }
+
+    // items and the recipe book are drawn nearer than what comes after them, so they'd cover the screen, the cursor or the replay's text
+    private static void clearDepth() {
+        RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, MinecraftClient.IS_SYSTEM_MAC);
     }
 }

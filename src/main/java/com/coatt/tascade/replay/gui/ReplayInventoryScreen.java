@@ -74,6 +74,8 @@ public final class ReplayInventoryScreen extends AbstractInventoryScreen<PlayerS
     // vanilla's closes when the player dies
     @Override
     public void tick() {
+        // changing dimension replaces the camera, and its inventory with it
+        if (this.client.player != null && this.client.player.inventory != this.playerInventory) player.openInventory(parent);
     }
 
     @Override

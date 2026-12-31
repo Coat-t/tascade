@@ -2,6 +2,7 @@ package com.coatt.tascade.replay.play;
 
 import com.coatt.tascade.replay.io.ReplayFile;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.OtherClientPlayerEntity;
 import net.minecraft.entity.Entity;
 import net.minecraft.network.packet.s2c.play.PlayerListS2CPacket;
 import net.minecraft.util.Hand;
@@ -37,15 +38,16 @@ final class Companion {
         this.body = new RunnerBody(client, index, ReplayPlayer.profileOf(meta), ENTITY_ID, meta);
     }
 
+    OtherClientPlayerEntity entity() {
+        return body.entity;
+    }
+
     String name() {
         return meta.optString("playerName", "Opponent");
     }
 
     RegistryKey<World> dimensionAt(double time) {
-        double own = time + offset;
-        if (own < 0 || own > index.duration) return null;
-        ReplayIndex.Segment segment = index.segmentAt(Math.max(0, index.indexAt((int) own)));
-        return segment != null ? segment.dimension : null;
+        return index.dimensionAt(time + offset);
     }
 
     private boolean isHere(double time) {
@@ -78,6 +80,11 @@ final class Companion {
 
     boolean isInTheWay(Entity entity) {
         return entity == body.entity && client.player != null && client.player.squaredDistanceTo(entity) < HIDE_DISTANCE * HIDE_DISTANCE;
+    }
+
+    void outline(boolean outlined) {
+        body.remove();
+        body.outlined = outlined;
     }
 
     void onNewWorld() {

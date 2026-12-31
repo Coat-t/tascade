@@ -18,12 +18,15 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityPose;
 import net.minecraft.entity.attribute.EntityAttributeInstance;
 import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.profiler.ProfileResult;
 import net.minecraft.util.profiler.ProfilerTiming;
 import net.minecraft.world.GameMode;
+import net.minecraft.world.World;
 import org.json.JSONObject;
 
 import java.io.File;
@@ -54,6 +57,11 @@ final class RunnerView {
         this.body = new RunnerBody(client, player.index, profile, selfId, player.meta);
     }
 
+    void outline(boolean outlined) {
+        body.remove();
+        body.outlined = outlined;
+    }
+
     OtherClientPlayerEntity runner() {
         return body.entity;
     }
@@ -69,7 +77,8 @@ final class RunnerView {
     }
 
     void beforeWorldTick(int tickTime) {
-        body.beforeWorldTick(tickTime);
+        if (player.isRunnerHere(tickTime)) body.beforeWorldTick(tickTime);
+        else body.remove();
         mirrorToCamera(tickTime);
     }
 
@@ -78,7 +87,8 @@ final class RunnerView {
     }
 
     void snap(double time) {
-        body.snap(time);
+        if (player.isRunnerHere(time)) body.snap(time);
+        else body.remove();
         mirrorToCamera((int) time);
         frame(0);
     }
@@ -101,7 +111,7 @@ final class RunnerView {
         if (cam == null) return;
         cam.pov = player.pov;
         RunnerBody.applyModelParts(tracks, cam, time);
-        ItemStack[] inventory = tracks.inventory.at(time);
+        ItemStack[] inventory = player.inventoryTracks().inventory.at((int) player.inventoryTime(time));
         if (inventory != null) RunnerBody.copyInventory(inventory, cam.inventory);
         RecordCodec.Vitals v = tracks.vitals.at(time);
         if (v == null) v = new RecordCodec.Vitals();
@@ -109,6 +119,10 @@ final class RunnerView {
 
         if (!player.pov) {
             neutral(cam);
+            // caves are too dark to see them in, even at the highest brightness. the Nether isn't
+            if (player.showsGhosts() && World.OVERWORLD.equals(client.world.getRegistryKey())) {
+                cam.getActiveStatusEffects().put(StatusEffects.NIGHT_VISION, new StatusEffectInstance(StatusEffects.NIGHT_VISION, 1000, 0, false, false, false));
+            }
             setGameMode(GameMode.SPECTATOR.getId());
             return;
         }

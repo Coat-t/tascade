@@ -23,11 +23,12 @@ public final class ReplayControlScreen extends Screen {
     private static final int SPLIT_ICON = 12;
     // below this the toggles lose their labels so the controls still fit on one row
     private static final int COMPACT_WIDTH = 630;
-    private static final int SWITCH_WIDTH = 22;
+    // the buttons there are with two replays
+    private static final int PAIR_WIDTH = 44;
 
     private static final String[] KEYS = {"P / K  play or pause", "Left / Right  5 s back / on (Shift: 30 s, Ctrl: 1 tick)",
             "J / L  10 s back / on", ", / .  one tick", "Up / Down  speed", "V  runner's view / free camera",
-            "O  runner's settings", "Tab  switch player, with both replays of a match", "H  hide or show everything", "G  go to a time"};
+            "O  runner's settings", "Tab  switch player, with both replays of a match", "B  ghost view, both players without mobs or block changes", "H  hide or show everything", "G  go to a time"};
 
     // static so the menus stay open when the controls are closed and reopened
     private static boolean splitsOpen;
@@ -42,6 +43,8 @@ public final class ReplayControlScreen extends Screen {
     private ReplayButton goButton;
     private ReplayButton playButton;
     private ReplayButton viewButton;
+    // null when watching one replay
+    private ReplayButton ghostButton;
     private ReplayButton settingsButton;
     private ReplayButton splitsButton;
     private ReplayButton keysButton;
@@ -90,15 +93,18 @@ public final class ReplayControlScreen extends Screen {
         x += 30;
         x = add(x, y, Icon.PLUS, "Faster", "Up", b -> player.faster());
 
-        boolean compact = this.width < COMPACT_WIDTH + (player.hasOther() ? SWITCH_WIDTH : 0);
+        boolean compact = this.width < COMPACT_WIDTH + (player.hasOther() ? PAIR_WIDTH : 0);
         int right = this.width - 8;
         settingsButton = this.addButton(toggle(right, y, compact ? 20 : 112, Icon.SETTINGS, "O", b -> player.toggleRunnerSettings()));
         viewButton = this.addButton(toggle(settingsButton.x - 2, y, compact ? 20 : 92, Icon.CAMERA, "V", b -> player.togglePov()));
         int left = viewButton.x - 2;
+        ghostButton = null;
         if (player.hasOther()) {
             left -= 20;
-            this.addButton(ReplayButton.face(left, y, player.meta.optString("playerUuid"), "Switch to " + player.otherName(), "Tab", b -> player.switchPlayer()));
+            this.addButton(ReplayButton.face(left, y, player.watchedUuid(), "Switch to " + player.otherName(), "Tab", b -> player.switchPlayer()));
             left -= 2;
+            ghostButton = this.addButton(new ReplayButton(left - 20, y, Icon.GHOST, "Ghost view", "B", b -> player.toggleGhosts()));
+            left -= 22;
         }
         ReplayButton goToButton = this.addButton(toggle(left, y, compact ? 20 : 52, Icon.CLOCK, "G", b -> openGoTo(!goToOpen)));
         goToButton.setMessage(new LiteralText("Go to"));
@@ -154,6 +160,7 @@ public final class ReplayControlScreen extends Screen {
         playButton.setMessage(new LiteralText(player.isPlaying() ? "Pause" : "Play"));
         viewButton.dimmed = player.isPov() && !viewButton.labeled;
         viewButton.setMessage(new LiteralText(player.isPov() ? "Runner's view" : "Free camera"));
+        if (ghostButton != null) ghostButton.dimmed = !player.showsGhosts();
         settingsButton.setMessage(new LiteralText("Their settings: " + (player.usesRunnerSettings() ? "On" : "Off")));
         settingsButton.dimmed = !player.usesRunnerSettings();
         settingsButton.active = player.isPov();
