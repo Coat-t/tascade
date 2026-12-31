@@ -27,7 +27,8 @@ public abstract class SplashScreenMixin {
     if (client.getOverlay() != (Object) this) return;
     StartTransition.start(() -> {
       client.setOverlay(null);
-      if (client.currentScreen instanceof TitleScreen) client.openScreen(new MainScreen(client.currentScreen));
+      // not the launch's own title screen, which would still fade in from white on the way back
+      if (client.currentScreen instanceof TitleScreen) client.openScreen(new MainScreen(new TitleScreen()));
     });
   }
 }
