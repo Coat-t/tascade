@@ -87,10 +87,10 @@ public abstract class MinecraftClientMixin {
     TascadeClient.getInstance().startPendingWorld();
   }
 
-  // seed changes spare MASTER sounds so the solo seed change cue isn't cut off
+  // starting a run and changing seed spare MASTER sounds, so the transition's and the seed change's aren't cut off
   @Redirect(method = "reset", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/sound/SoundManager;stopAll()V"))
   private void tascade$keepCuesOnSeedChange(SoundManager sounds) {
-    if (!RunState.seedChanging) {
+    if (!RunState.seedChanging && !StartTransition.playing()) {
       sounds.stopAll();
       return;
     }

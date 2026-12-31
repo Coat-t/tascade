@@ -4,6 +4,7 @@ import com.coatt.tascade.Colors;
 import com.coatt.tascade.hud.HudScale;
 import com.coatt.tascade.network.TascadeClient;
 import com.coatt.tascade.replay.gui.Icon;
+import com.coatt.tascade.sound.MatchSounds;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -55,6 +56,11 @@ public final class StartTransition {
         coveredAtMs = 0;
         leavingAtMs = 0;
         startedAtMs = System.currentTimeMillis();
+        MatchSounds.transitionIn();
+    }
+
+    public static boolean playing() {
+        return startedAtMs > 0;
     }
 
     public static boolean slidingIn() {
@@ -73,7 +79,10 @@ public final class StartTransition {
             if (covered != null) covered.run();
             return;
         }
-        if (leavingAtMs == 0 && now - coveredAtMs >= MIN_COVER_MS && worldLoading(client)) leavingAtMs = now;
+        if (leavingAtMs == 0 && now - coveredAtMs >= MIN_COVER_MS && worldLoading(client)) {
+            leavingAtMs = now;
+            MatchSounds.transitionOut();
+        }
         long leaving = leavingAtMs > 0 ? now - leavingAtMs : 0;
         if (leaving >= SLIDE_MS) startedAtMs = 0;
         else draw(client, leaving, true);
