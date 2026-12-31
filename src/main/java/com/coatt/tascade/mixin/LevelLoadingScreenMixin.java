@@ -5,6 +5,7 @@ import com.coatt.tascade.network.RoomState;
 import com.coatt.tascade.network.RunState;
 import com.coatt.tascade.network.TascadeClient;
 import com.coatt.tascade.sound.MatchSounds;
+import com.coatt.tascade.world.RunWorldOpening;
 import net.minecraft.client.gui.WorldGenerationProgressTracker;
 import net.minecraft.client.gui.screen.LevelLoadingScreen;
 import net.minecraft.client.gui.screen.Screen;
@@ -16,6 +17,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LevelLoadingScreen.class)
@@ -25,6 +27,17 @@ public abstract class LevelLoadingScreenMixin extends Screen {
 
   protected LevelLoadingScreenMixin(Text title) {
     super(title);
+  }
+
+  // WorldPreview moves the chunk map into a corner, even with no preview to make room for
+  @ModifyVariable(method = "render", ordinal = 2, at = @At(value = "CONSTANT", args = "intValue=30", ordinal = 0))
+  private int tascade$centerChunkMapX(int x) {
+    return RunWorldOpening.active() ? this.width / 2 : x;
+  }
+
+  @ModifyVariable(method = "render", ordinal = 3, at = @At(value = "CONSTANT", args = "intValue=30", ordinal = 0))
+  private int tascade$centerChunkMapY(int y) {
+    return RunWorldOpening.active() ? this.height / 2 : y;
   }
 
   @Inject(at = @At("TAIL"), method = "render")

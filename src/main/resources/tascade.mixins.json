@@ -20,7 +20,7 @@
 		"MouseMixin", "ChatHudMixin", "KeyBindingMixin",
 		"ClientConnectionMixin", "ClientPlayerInteractionManagerMixin", "ClientAdvancementManagerMixin", "CameraMixin",
 		"EntityRenderDispatcherMixin", "GameOptionsMixin", "SoundManagerMixin", "SoundSystemMixin", "ParticleManagerMixin",
-		"LivingEntityRendererMixin", "ItemStackMixin", "ClientWorldMixin", "LevelLoadingScreenMixin", "DownloadingTerrainScreenMixin", "ProgressScreenMixin", "HandledScreenMixin", "InventoryScreenMixin",
+		"LivingEntityRendererMixin", "ItemStackMixin", "ClientWorldMixin", "LevelLoadingScreenMixin", "WorldPreviewMixin", "DownloadingTerrainScreenMixin", "ProgressScreenMixin", "HandledScreenMixin", "InventoryScreenMixin",
 		"access.MinecraftClientAccessor", "access.DebugRendererAccessor", "access.HandledScreenAccessor", "access.InventoryScreenAccessor",
 		"access.ScreenHandlerAccessor", "access.DeathScreenAccessor", "access.ClientAdvancementManagerAccessor",
 		"access.CameraInvoker", "access.ChatHudInvoker", "access.LivingEntityAccessor", "access.EntityInvoker",
