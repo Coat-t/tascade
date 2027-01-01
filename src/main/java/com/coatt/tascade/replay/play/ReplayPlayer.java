@@ -421,8 +421,7 @@ public final class ReplayPlayer {
 
     public static boolean hidesEntity(Entity entity) {
         if (active == null) return false;
-        return entity instanceof CameraEntity || active.view.hides(entity)
-                || active.companion != null && active.pov && active.companion.isInTheWay(entity);
+        return entity instanceof CameraEntity || active.view.hides(entity);
     }
 
     public static void renderHud(MatrixStack matrices, float delta) {
@@ -514,7 +513,7 @@ public final class ReplayPlayer {
             if (live) view.swing(tracks.swings.get(swingCursor));
             swingCursor++;
         }
-        if (companion != null) companion.swings(t, live);
+        if (ghosts) companion.swings(t, live);
         while (soundCursor < tracks.sounds.size() && tracks.sounds.time(soundCursor) <= t) {
             if (soundsOn && !ghosts) playRecorded(tracks.sounds.get(soundCursor));
             soundCursor++;
@@ -586,14 +585,14 @@ public final class ReplayPlayer {
         ClientWorld clientWorld = client.world;
         if (clientWorld == null) return;
         view.beforeWorldTick(tickTime);
-        if (companion != null) companion.beforeWorldTick(tickTime);
+        if (ghosts) companion.beforeWorldTick(tickTime);
         client.inGameHud.tick();
         client.gameRenderer.tick();
         client.worldRenderer.tick();
         if (clientWorld.getLightningTicksLeft() > 0) clientWorld.setLightningTicksLeft(clientWorld.getLightningTicksLeft() - 1);
         clientWorld.tickEntities();
         view.afterEntitiesTick(tickTime);
-        if (companion != null) companion.afterEntitiesTick(tickTime);
+        if (ghosts) companion.afterEntitiesTick(tickTime);
         client.getTextureManager().tick();
         client.getSoundManager().tick(false);
         clientWorld.tick(() -> true);
@@ -706,7 +705,7 @@ public final class ReplayPlayer {
         if (message != null && time - tracks.actionBar.time(actionBarCursor - 1) < 2000) {
             client.inGameHud.setOverlayMessage(message.text, message.tinted);
         }
-        if (companion != null) companion.snap(time);
+        if (ghosts) companion.snap(time);
         view.snap(time);
         refreshBrightness();
     }
@@ -805,7 +804,7 @@ public final class ReplayPlayer {
         view.outline(outlined);
         companion.outline(outlined);
         view.snap(time);
-        companion.snap(time);
+        if (outlined) companion.snap(time);
     }
 
     private void updateGhostWorld() {
