@@ -86,22 +86,4 @@ public final class RunSummary {
             default: return n + "th";
         }
     }
-
-    public String reason() {
-        if (room) {
-            switch (outcome) {
-                case COMPLETED: return "You finished the run.";
-                case DEFEAT: return "You gave up the race.";
-                default: return "The race ended before you finished.";
-            }
-        }
-        String opponent = opponentName != null ? opponentName : "Your opponent";
-        switch (outcome) {
-            case VICTORY: return forfeit ? opponent + " forfeited." : "You finished first.";
-            case DEFEAT: return forfeit ? "You forfeited." : opponent + " finished first.";
-            case DRAW: return "Both players agreed to a draw.";
-            case COMPLETED: return "Run complete.";
-            default: return "The match ended without a result.";
-        }
-    }
 }

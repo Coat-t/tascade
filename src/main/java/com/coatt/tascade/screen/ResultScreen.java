@@ -94,8 +94,6 @@ abstract class ResultScreen extends TascadeScreen implements MatchChatDock {
             String label = "Final time";
             text(matrices, label, this.width - LEFT - this.textRenderer.getWidth(label), y, Colors.MUTED);
         }
-        text(matrices, summary.reason(), LEFT, y, Colors.TEXT);
-        y += LINE;
         text(matrices, context(), LEFT, y, Colors.MUTED);
 
         renderResult(matrices, y + LINE + 3, mouseX, mouseY);
