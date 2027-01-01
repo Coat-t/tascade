@@ -16,6 +16,9 @@ import java.util.List;
 import java.util.Locale;
 
 public final class ReplayStorage {
+    // same on backend
+    private static final String BOT_UUID = "7a5cade0-0000-4000-b075-000000000001";
+
     private ReplayStorage() {}
 
     public static Path directory() {
@@ -59,7 +62,12 @@ public final class ReplayStorage {
 
     // null if it isn't here
     public static Path find(List<Entry> entries, boolean ranked, String gameId, String playerUuid) {
-        for (Entry entry : entries) if (entry.complete && isOf(entry.meta, ranked, gameId, playerUuid)) return entry.path;
+        Entry found = findEntry(entries, ranked, gameId, playerUuid);
+        return found != null ? found.path : null;
+    }
+
+    private static Entry findEntry(List<Entry> entries, boolean ranked, String gameId, String playerUuid) {
+        for (Entry entry : entries) if (entry.complete && isOf(entry.meta, ranked, gameId, playerUuid)) return entry;
         return null;
     }
 
@@ -78,13 +86,15 @@ public final class ReplayStorage {
             this.complete = meta != null;
         }
 
+        // the bot has no replays
         public boolean hasOpponent() {
-            return complete && isFinishedMatch(meta) && !meta.optString("opponentUuid").isEmpty();
+            String opponent = meta.optString("opponentUuid");
+            return complete && isFinishedMatch(meta) && !opponent.isEmpty() && !BOT_UUID.equalsIgnoreCase(opponent);
         }
 
         // the other player's replay of the same match, null if it isn't here
-        public Path opponentReplay(List<Entry> entries) {
-            return hasOpponent() ? find(entries, true, meta.optString("matchId"), meta.optString("opponentUuid")) : null;
+        public Entry opponentReplay(List<Entry> entries) {
+            return hasOpponent() ? findEntry(entries, true, meta.optString("matchId"), meta.optString("opponentUuid")) : null;
         }
     }
 
