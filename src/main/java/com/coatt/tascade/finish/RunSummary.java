@@ -73,7 +73,7 @@ public final class RunSummary {
 
     public MutableText subtitle() {
         String time = RunLabels.time(timeMs);
-        return new LiteralText(timeHolder != null ? timeHolder + " in " + time : time);
+        return new LiteralText(timeHolder != null ? timeHolder + " (" + time + ")" : time);
     }
 
     public static String ordinal(int n) {
@@ -84,24 +84,6 @@ public final class RunSummary {
             case 2: return n + "nd";
             case 3: return n + "rd";
             default: return n + "th";
-        }
-    }
-
-    public String reason() {
-        if (room) {
-            switch (outcome) {
-                case COMPLETED: return "You finished the run.";
-                case DEFEAT: return "You gave up the race.";
-                default: return "The race ended before you finished.";
-            }
-        }
-        String opponent = opponentName != null ? opponentName : "Your opponent";
-        switch (outcome) {
-            case VICTORY: return forfeit ? opponent + " forfeited." : "You finished first.";
-            case DEFEAT: return forfeit ? "You forfeited." : opponent + " finished first.";
-            case DRAW: return "Both players agreed to a draw.";
-            case COMPLETED: return "Run complete.";
-            default: return "The match ended without a result.";
         }
     }
 }
