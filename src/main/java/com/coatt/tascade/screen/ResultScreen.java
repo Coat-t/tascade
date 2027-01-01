@@ -90,8 +90,9 @@ abstract class ResultScreen extends TascadeScreen implements MatchChatDock {
         if (summary.timeMs > 0) {
             StringRenderable time = new LiteralText(RunLabels.time(summary.timeMs));
             big(matrices, time, this.width - LEFT - 2 * this.textRenderer.getWidth(time), TITLE_Y, Colors.TEXT);
-            String whose = timeLabel();
-            text(matrices, whose, this.width - LEFT - this.textRenderer.getWidth(whose), y, Colors.MUTED);
+            // on a loss it's the opponent's
+            String label = "Final time";
+            text(matrices, label, this.width - LEFT - this.textRenderer.getWidth(label), y, Colors.MUTED);
         }
         text(matrices, summary.reason(), LEFT, y, Colors.TEXT);
         y += LINE;
@@ -99,12 +100,6 @@ abstract class ResultScreen extends TascadeScreen implements MatchChatDock {
 
         renderResult(matrices, y + LINE + 3, mouseX, mouseY);
         super.render(matrices, mouseX, mouseY, delta);
-    }
-
-    // on a loss the time is the opponent's
-    private String timeLabel() {
-        if (summary.timeHolder == null) return "Ended after";
-        return summary.timeHolder.equals(summary.playerName) ? "Your time" : summary.timeHolder + "'s time";
     }
 
     protected void big(MatrixStack matrices, StringRenderable text, float x, float y, int rgb) {
