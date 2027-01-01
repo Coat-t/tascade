@@ -42,6 +42,7 @@ public final class ReplayDownload {
     private volatile long received = 0;
     private volatile String error = null;
     private volatile boolean finished = false;
+    private volatile boolean cancelled = false;
 
     private ReplayDownload(boolean ranked, String gameId) {
         this.ranked = ranked;
@@ -134,6 +135,7 @@ public final class ReplayDownload {
                     byte[] buffer = new byte[16384];
                     long size = 0;
                     for (int n; (n = in.read(buffer)) > 0; ) {
+                        if (cancelled) throw new IOException("Cancelled.");
                         size += n;
                         if (size > MAX_BYTES) throw new IOException("That replay is too large.");
                         out.write(buffer, 0, n);
@@ -156,6 +158,10 @@ public final class ReplayDownload {
         }
     }
 
+    public void cancel() {
+        cancelled = true;
+    }
+
     public boolean isFinished() {
         return finished;
     }
@@ -166,7 +172,13 @@ public final class ReplayDownload {
     }
 
     public String progress() {
+        int percent = percent();
+        return percent >= 0 ? "Downloading " + percent + "%" : "Downloading...";
+    }
+
+    // negative until it's known what there is
+    public int percent() {
         long size = total;
-        return size > 0 ? "Downloading " + Math.min(100, received * 100 / size) + "%" : "Downloading...";
+        return size > 0 ? (int) Math.min(100, received * 100 / size) : -1;
     }
 }

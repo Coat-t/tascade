@@ -16,6 +16,9 @@ import java.util.List;
 import java.util.Locale;
 
 public final class ReplayStorage {
+    // same on backend
+    private static final String BOT_UUID = "7a5cade0-0000-4000-b075-000000000001";
+
     private ReplayStorage() {}
 
     public static Path directory() {
@@ -83,8 +86,10 @@ public final class ReplayStorage {
             this.complete = meta != null;
         }
 
+        // the bot has no replays
         public boolean hasOpponent() {
-            return complete && isFinishedMatch(meta) && !meta.optString("opponentUuid").isEmpty();
+            String opponent = meta.optString("opponentUuid");
+            return complete && isFinishedMatch(meta) && !opponent.isEmpty() && !BOT_UUID.equalsIgnoreCase(opponent);
         }
 
         // the other player's replay of the same match, null if it isn't here

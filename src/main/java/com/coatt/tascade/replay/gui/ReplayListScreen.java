@@ -22,7 +22,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 
 import static com.coatt.tascade.screen.TextTable.cell;
 
@@ -34,7 +37,11 @@ public final class ReplayListScreen extends TascadeScreen {
     private static final int MAX_BUTTON_WIDTH = 80;
     private static final int MIN_MATCH_WIDTH = 50;
     private static final int GAP = 6;
-    private static final int OPPONENT_WIDTH = 130;
+    // same on backend, which deletes them after this long
+    private static final long KEPT_MS = 30L * 24 * 60 * 60 * 1000;
+
+    // by match, they go on with the screen closed
+    private static final Map<String, ReplayDownload> DOWNLOADS = new HashMap<>();
 
     private final Screen parent;
     private final TableScroll scroll = new TableScroll();
@@ -48,8 +55,7 @@ public final class ReplayListScreen extends TascadeScreen {
     private boolean confirmingDelete;
     private ButtonWidget watchButton;
     private ButtonWidget deleteButton;
-    private ButtonWidget opponentButton;
-    private ReplayDownload download;
+    // why the selected match has no opponent's replay
     private String downloadError;
 
     public ReplayListScreen(Screen parent) {
@@ -80,8 +86,6 @@ public final class ReplayListScreen extends TascadeScreen {
         watchButton = this.addButton(new ButtonWidget(right, y, buttonWidth, 20, new LiteralText("Watch"), b -> watch()));
         deleteButton = this.addButton(new ButtonWidget(right - buttonWidth - GAP, y, buttonWidth, 20,
                 new LiteralText("Delete"), b -> delete()));
-        opponentButton = this.addButton(new ButtonWidget(this.width - LEFT - OPPONENT_WIDTH, 5, OPPONENT_WIDTH, 20,
-                new LiteralText("Get opponent's replay"), b -> download = ReplayDownload.opponentOf(entries.get(selected).meta)));
         updateButtons();
     }
 
@@ -90,7 +94,6 @@ public final class ReplayListScreen extends TascadeScreen {
         ReplayStorage.Entry opponent = any ? entries.get(selected).opponentReplay(saved) : null;
         watchButton.active = any && ReplayPlayer.watchBlocked(this.client) == null;
         watchButton.setMessage(new LiteralText(opponent != null ? "Watch both" : "Watch"));
-        opponentButton.visible = any && opponent == null && downloadError == null && entries.get(selected).hasOpponent();
         deleteButton.active = any;
         deleteButton.setMessage(new LiteralText(!confirmingDelete ? "Delete" : opponent != null ? "Delete both?" : "Really delete?"));
     }
@@ -106,15 +109,29 @@ public final class ReplayListScreen extends TascadeScreen {
         ReplayPlayer.open(this.client, entry.path, opponent != null ? opponent.path : null, this);
     }
 
-    private void updateDownload() {
-        if (download == null) return;
-        if (!download.isFinished()) {
-            opponentButton.active = false;
-            opponentButton.setMessage(new LiteralText(download.progress()));
-            return;
+    private ReplayDownload selectedDownload() {
+        return selected >= 0 && selected < entries.size() ? DOWNLOADS.get(entries.get(selected).meta.optString("matchId")) : null;
+    }
+
+    private void getOpponentReplay() {
+        downloadError = null;
+        ReplayStorage.Entry entry = entries.get(selected);
+        if (!entry.hasOpponent() || entry.opponentReplay(saved) != null) return;
+        if (System.currentTimeMillis() - entry.meta.optLong("endedAt") > KEPT_MS) return;
+        DOWNLOADS.computeIfAbsent(entry.meta.optString("matchId"), id -> ReplayDownload.opponentOf(entry.meta));
+    }
+
+    private void updateDownloads() {
+        ReplayDownload ofSelected = selectedDownload();
+        if (ofSelected != null && ofSelected.isFinished()) downloadError = ofSelected.error();
+        boolean arrived = false;
+        for (Iterator<ReplayDownload> downloads = DOWNLOADS.values().iterator(); downloads.hasNext(); ) {
+            ReplayDownload download = downloads.next();
+            if (!download.isFinished()) continue;
+            arrived |= download.error() == null;
+            downloads.remove();
         }
-        downloadError = download.error();
-        download = null;
+        if (!arrived) return;
         Path watched = selected >= 0 && selected < entries.size() ? entries.get(selected).path : null;
         init(this.client, this.width, this.height);
         // the new one can move the rows
@@ -130,6 +147,8 @@ public final class ReplayListScreen extends TascadeScreen {
             return;
         }
         confirmingDelete = false;
+        ReplayDownload download = selectedDownload();
+        if (download != null) download.cancel();
         ReplayStorage.Entry entry = entries.get(selected);
         ReplayStorage.Entry opponent = entry.opponentReplay(saved);
         ReplayStorage.delete(entry.path);
@@ -145,7 +164,7 @@ public final class ReplayListScreen extends TascadeScreen {
 
     @Override
     public void render(MatrixStack matrices, int mouseX, int mouseY, float delta) {
-        updateDownload();
+        updateDownloads();
         this.renderBackground(matrices);
         this.drawStringWithShadow(matrices, this.textRenderer, "Replays", LEFT, 12, Colors.ACCENT);
         int bottom = this.height - 30 - GAP;
@@ -172,12 +191,18 @@ public final class ReplayListScreen extends TascadeScreen {
         }
         String blocked = ReplayPlayer.watchBlocked(this.client);
         watchButton.active = selected >= 0 && selected < entries.size() && blocked == null;
-        String note = downloadError != null ? downloadError : opponentButton.visible ? null : blocked;
+        ReplayDownload download = selectedDownload();
+        String note = download != null ? downloadNote(download) : downloadError != null ? downloadError : blocked;
         if (note != null) {
             this.drawStringWithShadow(matrices, this.textRenderer, note,
-                    this.width - LEFT - this.textRenderer.getWidth(note), 12, downloadError != null ? Colors.BAD : Colors.MUTED);
+                    this.width - LEFT - this.textRenderer.getWidth(note), 12, Colors.MUTED);
         }
         super.render(matrices, mouseX, mouseY, delta);
+    }
+
+    private static String downloadNote(ReplayDownload download) {
+        int percent = download.percent();
+        return percent < 0 ? "Looking for the opponent's replay..." : "Getting the opponent's replay... " + percent + "%";
     }
 
     private TextTable.Cell[] row(ReplayStorage.Entry entry) {
@@ -234,9 +259,9 @@ public final class ReplayListScreen extends TascadeScreen {
         lastClickMs = now;
         if (row != selected) {
             confirmingDelete = false;
-            downloadError = null;
+            selected = row;
+            getOpponentReplay();
         }
-        selected = row;
         updateButtons();
         this.client.getSoundManager().play(PositionedSoundInstance.master(SoundEvents.UI_BUTTON_CLICK, 1.0F));
         if (doubleClick) watch();
