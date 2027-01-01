@@ -43,6 +43,9 @@ public final class ReplayIndex {
     final List<Segment> segments = new ArrayList<>();
     final IntArrayList globalCumulative = new IntArrayList();
     final IntArrayList cooldowns = new IntArrayList();
+    // the packets a REPEAT can stand for, and their chunks
+    private final IntArrayList repeatable = new IntArrayList();
+    private final LongArrayList repeatableChunk = new LongArrayList();
     int selfId = Integer.MIN_VALUE;
     final List<Arrival> arrivals = new ArrayList<>();
     private int awaitingArrival = -1;
@@ -193,6 +196,8 @@ public final class ReplayIndex {
                 index.duration = Math.max(index.duration, cursor.time);
                 if (cursor.kind == ReplayFormat.PACKET) {
                     index.addPacket(block, data, cursor, move);
+                } else if (cursor.kind == ReplayFormat.REPEAT) {
+                    index.addRepeat(new ByteReader(data, cursor.payloadOffset).readVarInt(), cursor.time);
                 } else {
                     try {
                         index.tracks.add(cursor.kind, cursor.time, data, cursor.payloadOffset, cursor.payloadLength);
@@ -214,6 +219,29 @@ public final class ReplayIndex {
             int settled = tracks.firstPlayerNear(arrival.time, until, arrival.x, arrival.y, arrival.z, 4);
             if (settled >= 0) arrival.settled = settled;
         }
+    }
+
+    private void addRepeat(int number, int at) {
+        Segment segment = currentSegment();
+        if (number < 0 || number >= repeatable.size() || segment == null) return;
+        int first = repeatable.getInt(number);
+        if (count == time.length) grow();
+        int i = count++;
+        time[i] = at;
+        location[i] = location[first];
+        length[i] = length[first];
+        packetId[i] = packetId[first];
+        // the first can have come before there was a world
+        meta[i] = (byte) (PacketTypes.CHUNK | meta[first] & FULL_CHUNK);
+        addChunkEvent(segment, repeatableChunk.getLong(number), i, isFullChunk(i), false);
+    }
+
+    private static void addChunkEvent(Segment segment, long key, int i, boolean loads, boolean unloads) {
+        ChunkHistory history = segment.chunks.get(key);
+        if (history == null) segment.chunks.put(key, history = new ChunkHistory());
+        int base = loads ? i : unloads || history.bases.isEmpty() ? -1 : history.bases.getInt(history.bases.size() - 1);
+        history.events.add(i);
+        history.bases.add(base);
     }
 
     private void addPacket(int block, byte[] data, Records.Cursor cursor, MoveDelta move) {
@@ -254,23 +282,19 @@ public final class ReplayIndex {
                     break;
                 }
                 case PacketTypes.CHUNK: {
+                    long key = PacketTypes.chunkKey(type, new ByteReader(data, fieldsOffset));
+                    boolean full = type == ChunkDataS2CPacket.class && PacketTypes.isFullChunk(new ByteReader(data, fieldsOffset));
+                    if (full) extra = FULL_CHUNK;
+                    if (RepeatedChunks.counts(type)) {
+                        repeatable.add(i);
+                        repeatableChunk.add(key);
+                    }
                     Segment segment = currentSegment();
                     if (segment == null) {
                         category = PacketTypes.DROP;
                         break;
                     }
-                    long key = PacketTypes.chunkKey(type, new ByteReader(data, fieldsOffset));
-                    ChunkHistory history = segment.chunks.get(key);
-                    if (history == null) segment.chunks.put(key, history = new ChunkHistory());
-                    int base = history.bases.isEmpty() ? -1 : history.bases.getInt(history.bases.size() - 1);
-                    if (type == ChunkDataS2CPacket.class && PacketTypes.isFullChunk(new ByteReader(data, fieldsOffset))) {
-                        extra = FULL_CHUNK;
-                        base = i;
-                    } else if (type == UnloadChunkS2CPacket.class) {
-                        base = -1;
-                    }
-                    history.events.add(i);
-                    history.bases.add(base);
+                    addChunkEvent(segment, key, i, full, type == UnloadChunkS2CPacket.class);
                     break;
                 }
                 case PacketTypes.ENTITY_SPAWN:

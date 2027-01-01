@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import java.util.zip.Deflater;
 
 // written as name.tcr.part and renamed once the footer is in place
@@ -35,6 +36,8 @@ public final class ReplayWriter {
     private final Path finalPath;
     private final RandomAccessFile out;
     private final LinkedBlockingQueue<Object> queue = new LinkedBlockingQueue<>();
+    // what to write for a record, runs on the writer's thread
+    private final Function<byte[], List<byte[]>> filter;
     private final Thread thread;
     private final Deflater deflater = new Deflater(5);
 
@@ -47,7 +50,8 @@ public final class ReplayWriter {
     private volatile boolean failed = false;
     private volatile boolean finished = false;
 
-    public ReplayWriter(Path finalPath, long createdAtMs) throws IOException {
+    public ReplayWriter(Path finalPath, long createdAtMs, Function<byte[], List<byte[]>> filter) throws IOException {
+        this.filter = filter;
         this.finalPath = finalPath;
         this.partPath = finalPath.resolveSibling(stripExtension(finalPath.getFileName().toString())
                 + ReplayFormat.PARTIAL_EXTENSION);
@@ -93,7 +97,7 @@ public final class ReplayWriter {
                     continue;
                 }
                 if (next instanceof byte[]) {
-                    append((byte[]) next);
+                    for (byte[] record : filter.apply((byte[]) next)) append(record);
                     continue;
                 }
                 Finish finish = (Finish) next;
