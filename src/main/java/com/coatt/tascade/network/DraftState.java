@@ -54,8 +54,8 @@ public final class DraftState {
     }
     this.chosen = chosen;
     this.opponentChosen = opponentChosen;
-    List<Pair> overworld = pairs(data.optJSONArray(OVERWORLD));
-    List<Pair> bastion = pairs(data.optJSONArray(BASTION));
+    List<Pair> overworld = pairs(data.optJSONArray(OVERWORLD), playerUuid);
+    List<Pair> bastion = pairs(data.optJSONArray(BASTION), playerUuid);
     mine = BASTION.equals(board) ? bastion : overworld;
     theirs = BASTION.equals(board) ? overworld : bastion;
     pickedOverworld = picked(overworld);
@@ -66,9 +66,9 @@ public final class DraftState {
     return DONE.equals(phase);
   }
 
-  private static List<Pair> pairs(JSONArray board) {
+  private static List<Pair> pairs(JSONArray board, String playerUuid) {
     List<Pair> pairs = new ArrayList<>();
-    for (int i = 0; board != null && i < board.length(); i++) pairs.add(new Pair(board.getJSONObject(i)));
+    for (int i = 0; board != null && i < board.length(); i++) pairs.add(new Pair(board.getJSONObject(i), playerUuid));
     return Collections.unmodifiableList(pairs);
   }
 
@@ -84,11 +84,14 @@ public final class DraftState {
     // null if this version of the mod doesn't know it
     public final RunModifier modifier;
     public final String status;
+    // whether this player banned or picked it
+    public final boolean byMe;
 
-    Pair(JSONObject data) {
+    Pair(JSONObject data, String playerUuid) {
       type = data.optString("type", "");
       modifier = RunModifiers.byId(data.optString("modifier", null));
       status = data.optString("status", "");
+      byMe = playerUuid != null && playerUuid.equals(data.optString("by", null));
     }
 
     public boolean isBanned() {

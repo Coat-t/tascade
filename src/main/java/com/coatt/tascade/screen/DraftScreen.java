@@ -18,6 +18,7 @@ import net.minecraft.client.util.Rect2i;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.text.LiteralText;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.MathHelper;
 
 import java.util.List;
 
@@ -38,11 +39,16 @@ public class DraftScreen extends TascadeScreen implements MatchChatDock {
     private static final int FACE = 8;
     // from the top of the opponent's name to the bottom of the card buttons
     private static final int CONTENT_HEIGHT = 166;
+    private static final long SLIDE_MS = 350;
+    private static final long BONUS_DELAY_MS = 800;
+    // the server counts from 5, the cards slide in before this
+    private static final int COUNTDOWN_FROM = 3;
     private static final int DIMMED = 0xB0101414;
 
     private final Screen parent;
     private final ButtonWidget[] cardButtons = new ButtonWidget[CARDS];
     private DraftState draft = RunState.draft;
+    private long doneAtMs = 0;
     private ButtonWidget forfeitButton;
     private boolean confirmingForfeit = false;
     private boolean forfeited = false;
@@ -144,16 +150,17 @@ public class DraftScreen extends TascadeScreen implements MatchChatDock {
         this.textRenderer.drawWithShadow(matrices, phaseLabel(), cardsLeft, lineY,
                 DraftState.BAN.equals(draft.phase) ? Colors.BAD : Colors.ACCENT);
         if (draft.isDone()) {
-            renderCard(matrices, 0, draft.pickedOverworld, mouseX, mouseY);
-            renderCard(matrices, 1, draft.pickedBastion, mouseX, mouseY);
-            renderDecrease(matrices, mouseX, mouseY);
+            if (doneAtMs == 0) doneAtMs = System.currentTimeMillis();
+            renderPick(matrices, 0, draft.pickedOverworld, mouseX, mouseY);
+            renderPick(matrices, 1, draft.pickedBastion, mouseX, mouseY);
+            renderDecrease(matrices, slide(this.width, cardX(2), BONUS_DELAY_MS), mouseX, mouseY);
         } else {
             String status = !RunState.connected ? QueueStatus.connection()
                     : draft.opponentChosen ? "Opponent is ready" : "Opponent is choosing...";
             this.textRenderer.drawWithShadow(matrices, status,
                     this.width - cardsLeft - this.textRenderer.getWidth(status), lineY, QueueStatus.connectionColor());
             for (int i = 0; i < Math.min(CARDS, draft.mine.size()); i++) {
-                renderCard(matrices, i, draft.mine.get(i), mouseX, mouseY);
+                renderCard(matrices, cardX(i), cardsTop, draft.mine.get(i), mouseX, mouseY);
             }
         }
         super.render(matrices, mouseX, mouseY, delta);
@@ -164,7 +171,8 @@ public class DraftScreen extends TascadeScreen implements MatchChatDock {
 
     private String phaseLabel() {
         if (draft.isDone()) {
-            return RunState.countdownSeconds > 0 ? "Starting in " + RunState.countdownSeconds + "s" : "Finding a seed...";
+            int seconds = RunState.countdownSeconds;
+            return seconds > 0 && seconds <= COUNTDOWN_FROM ? "Starting in " + seconds + "s" : "Draft complete";
         }
         long seconds = Math.max(0, (draft.endsAtMs - System.currentTimeMillis() + 999) / 1000);
         return (DraftState.BAN.equals(draft.phase) ? "Ban" : "Pick") + " phase (" + seconds + "s)";
@@ -203,22 +211,32 @@ public class DraftScreen extends TascadeScreen implements MatchChatDock {
         matrices.pop();
     }
 
-    private void renderCard(MatrixStack matrices, int index, DraftState.Pair pair, int mouseX, int mouseY) {
-        int x = cardX(index);
-        int center = x + CARD_WIDTH / 2;
-        fill(matrices, x, cardsTop, x + CARD_WIDTH, cardsTop + CARD_HEIGHT, Colors.PANEL);
-        if (pair == null) return;
-        SeedIcon icon = SeedIcon.byType(pair.type);
-        if (icon != null) icon.draw(matrices, center - SEED_ICON / 2, cardsTop + 7, SEED_ICON);
-        drawCenteredString(matrices, this.textRenderer, icon != null ? icon.label : RunLabels.seedType(pair.type),
-                center, cardsTop + 31, Colors.TEXT);
-        if (pair.modifier != null) renderModifier(matrices, pair.modifier, center, cardsTop + 46);
-        renderStatus(matrices, pair, x, cardsTop, CARD_WIDTH, CARD_HEIGHT);
-        hover(pair.modifier, x, cardsTop, CARD_WIDTH, CARD_HEIGHT, mouseX, mouseY);
+    // from the bottom if this player picked it, from the top if the opponent did
+    private void renderPick(MatrixStack matrices, int index, DraftState.Pair pair, int mouseX, int mouseY) {
+        int from = pair != null && pair.byMe ? this.height : -CARD_HEIGHT;
+        renderCard(matrices, cardX(index), slide(from, cardsTop, 0), pair, mouseX, mouseY);
     }
 
-    private void renderDecrease(MatrixStack matrices, int mouseX, int mouseY) {
-        int x = cardX(2);
+    private int slide(int from, int to, long delayMs) {
+        float progress = MathHelper.clamp((System.currentTimeMillis() - doneAtMs - delayMs) / (float) SLIDE_MS, 0f, 1f);
+        float left = (float) Math.pow(1 - progress, 3);
+        return Math.round(to + (from - to) * left);
+    }
+
+    private void renderCard(MatrixStack matrices, int x, int y, DraftState.Pair pair, int mouseX, int mouseY) {
+        int center = x + CARD_WIDTH / 2;
+        fill(matrices, x, y, x + CARD_WIDTH, y + CARD_HEIGHT, Colors.PANEL);
+        if (pair == null) return;
+        SeedIcon icon = SeedIcon.byType(pair.type);
+        if (icon != null) icon.draw(matrices, center - SEED_ICON / 2, y + 7, SEED_ICON);
+        drawCenteredString(matrices, this.textRenderer, icon != null ? icon.label : RunLabels.seedType(pair.type),
+                center, y + 31, Colors.TEXT);
+        if (pair.modifier != null) renderModifier(matrices, pair.modifier, center, y + 46);
+        renderStatus(matrices, pair, x, y, CARD_WIDTH, CARD_HEIGHT);
+        hover(pair.modifier, x, y, CARD_WIDTH, CARD_HEIGHT, mouseX, mouseY);
+    }
+
+    private void renderDecrease(MatrixStack matrices, int x, int mouseX, int mouseY) {
         fill(matrices, x, cardsTop, x + CARD_WIDTH, cardsTop + CARD_HEIGHT, Colors.PANEL);
         if (draft.decrease == null) return;
         drawCenteredString(matrices, this.textRenderer, "Bonus", x + CARD_WIDTH / 2, cardsTop + 31, Colors.TEXT);
