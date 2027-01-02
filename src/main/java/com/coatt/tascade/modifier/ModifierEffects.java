@@ -12,19 +12,28 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.options.GameOptions;
 import net.minecraft.client.render.entity.EntityRenderDispatcher;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttributeInstance;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
 import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.inventory.Inventory;
+import net.minecraft.item.ArmorItem;
+import net.minecraft.item.ElytraItem;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.ShieldItem;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.BlockPos;
@@ -54,6 +63,19 @@ public final class ModifierEffects {
   public static final String EASY_MODE = "easy_mode";
   public static final String SMALL_POCKETS = "small_pockets";
   public static final String DELUSIONAL = "delusional";
+  public static final String BRITTLE = "brittle";
+  public static final String SLIPPERY = "slippery";
+  public static final String CAGED = "caged";
+  public static final String LIGHT_SLEEPER = "light_sleeper";
+  public static final String MAGNET = "magnet";
+  public static final String SECOND_WIND = "second_wind";
+
+  private static final int BRITTLE_WEAR = 4;
+  private static final float ICE_SLIPPERINESS = 0.98F;
+  private static final double MAGNET_REACH = 6;
+  private static final double MAGNET_MIN_SPEED = 0.1;
+  private static final double MAGNET_MAX_SPEED = 0.45;
+  private static final int SECOND_WIND_TICKS = 60;
 
   private static final int POCKET_SLOTS = 9;
   private static final int MAIN_END = 36;
@@ -122,6 +144,10 @@ public final class ModifierEffects {
     boolean tascade$keepsInventory();
 
     void tascade$setKeepsInventory(boolean keeps);
+
+    int tascade$secondWindTicks();
+
+    void tascade$setSecondWindTicks(int ticks);
   }
 
   private static boolean used(ServerPlayerEntity player, String id) {
@@ -164,7 +190,7 @@ public final class ModifierEffects {
   }
 
   public static Boolean charge(String id) {
-    if (!EASY_MODE.equals(id) && !KEEP_INVENTORY.equals(id)) return null;
+    if (!EASY_MODE.equals(id) && !KEEP_INVENTORY.equals(id) && !SECOND_WIND.equals(id)) return null;
     MinecraftServer server = MinecraftClient.getInstance().getServer();
     if (!active(id) || server == null || server != hostChargesServer) return null;
     return !hostUsedCharges.contains(id);
@@ -254,6 +280,66 @@ public final class ModifierEffects {
     if (elapsed < 0 || cycle == 0 || cycle == given || left <= 0) return given;
     player.addStatusEffect(new StatusEffectInstance(effect, (int) ((left + 49) / 50), amplifier));
     return cycle;
+  }
+
+  // more wear rather than a lower maximum, so a tool is normal again in a dimension without it
+  public static int wear(ItemStack stack, PlayerEntity player, int amount) {
+    Item item = stack.getItem();
+    boolean worn = item instanceof ArmorItem || item instanceof ElytraItem || item instanceof ShieldItem;
+    return player != null && !worn && active(BRITTLE, player) ? amount * BRITTLE_WEAR : amount;
+  }
+
+  public static float slipperiness(LivingEntity entity, float slipperiness) {
+    return entity instanceof PlayerEntity && active(SLIPPERY, entity)
+        ? Math.max(slipperiness, ICE_SLIPPERINESS) : slipperiness;
+  }
+
+  public static boolean caged() {
+    return active(CAGED);
+  }
+
+  public static boolean bedsAreSafe(PlayerEntity player) {
+    return player.world.getRegistryKey() == World.END && active(LIGHT_SLEEPER, player);
+  }
+
+  public static void magnet(ServerPlayerEntity player) {
+    if (!active(MAGNET, player) || player.isSpectator() || !player.isAlive()) return;
+    Vec3d to = player.getPos().add(0, player.getHeight() / 2, 0);
+    // what the player throws stays put, or gold would come back before a piglin takes it
+    for (ItemEntity item : player.world.getEntities(ItemEntity.class, player.getBoundingBox().expand(MAGNET_REACH),
+        item -> !item.cannotPickup() && !player.getUuid().equals(item.getThrower()))) {
+      Vec3d path = to.subtract(item.getPos());
+      double distance = path.length();
+      if (distance > MAGNET_REACH) continue;
+      double speed = MAGNET_MIN_SPEED + (MAGNET_MAX_SPEED - MAGNET_MIN_SPEED) * (1 - distance / MAGNET_REACH);
+      item.setVelocity(path.normalize().multiply(Math.min(speed, distance)));
+      item.velocityModified = true;
+    }
+  }
+
+  public static boolean secondWind(ServerPlayerEntity player, DamageSource source) {
+    // the void would only kill them again
+    if (!active(SECOND_WIND, player) || used(player, SECOND_WIND) || source.isOutOfWorld()
+        || isDeathReset(player)) return false;
+    use(player, SECOND_WIND);
+    player.setHealth(1);
+    player.extinguish();
+    ((Charges) player).tascade$setSecondWindTicks(SECOND_WIND_TICKS);
+    player.playSound(SoundEvents.ITEM_TOTEM_USE, SoundCategory.PLAYERS, 1, 1);
+    player.sendMessage(Colors.text("Second Wind: invincible for " + SECOND_WIND_TICKS / 20 + "s", Colors.GOOD), true);
+    return true;
+  }
+
+  public static boolean invincible(ServerPlayerEntity player, DamageSource source) {
+    return ((Charges) player).tascade$secondWindTicks() > 0 && !source.isOutOfWorld();
+  }
+
+  public static void secondWindTick(ServerPlayerEntity player) {
+    int left = ((Charges) player).tascade$secondWindTicks();
+    if (left <= 0) return;
+    // lava lights the player again every tick
+    player.extinguish();
+    ((Charges) player).tascade$setSecondWindTicks(left - 1);
   }
 
   public static boolean noF3() {

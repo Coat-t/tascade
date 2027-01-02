@@ -42,6 +42,7 @@ public abstract class ServerPlayerEntityMixin implements SplitSpawn.Holder, Modi
   @Unique private SplitSpawn tascade$splitSpawn;
   @Unique private final Set<String> tascade$usedCharges = new HashSet<>();
   @Unique private boolean tascade$keepsInventory;
+  @Unique private int tascade$secondWindTicks;
 
   @Override
   public Set<String> tascade$usedCharges() {
@@ -56,6 +57,16 @@ public abstract class ServerPlayerEntityMixin implements SplitSpawn.Holder, Modi
   @Override
   public void tascade$setKeepsInventory(boolean keeps) {
     this.tascade$keepsInventory = keeps;
+  }
+
+  @Override
+  public int tascade$secondWindTicks() {
+    return this.tascade$secondWindTicks;
+  }
+
+  @Override
+  public void tascade$setSecondWindTicks(int ticks) {
+    this.tascade$secondWindTicks = ticks;
   }
 
   @Override
@@ -108,7 +119,14 @@ public abstract class ServerPlayerEntityMixin implements SplitSpawn.Holder, Modi
     this.tascade$bubbleCycle = ModifierEffects.bubble(self, this.tascade$bubbleCycle);
     this.tascade$cursedCycle = ModifierEffects.cursed(self, this.tascade$cursedCycle);
     ModifierEffects.easyMode(self);
+    ModifierEffects.magnet(self);
+    ModifierEffects.secondWindTick(self);
     ModifierEffects.mirrorCharges(self);
+  }
+
+  @Inject(at = @At("HEAD"), method = "damage", cancellable = true)
+  private void tascade$secondWind(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
+    if (ModifierEffects.invincible((ServerPlayerEntity) (Object) this, source)) cir.setReturnValue(false);
   }
 
   @Redirect(method = "copyFrom", at = @At(value = "INVOKE",

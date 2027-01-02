@@ -11,7 +11,7 @@
 		"ConfiguredStructureFeatureMixin", "DungeonFeatureMixin",
 		"SpawnHelperMixin", "ServerChunkManagerMixin", "SurfaceChunkGeneratorMixin", "WorldRandomMixin", "EntityMixin",
 		"MobSpawnerBlockEntityMixin", "MobSpawnerLogicMixin", "MobSpawnerLogicAccessor", "StructureMixin", "StructureInvoker",
-		"LandPathNodeMakerMixin", "HostileEntityMixin", "LivingEntityMixin", "PlayerEntityMixin", "PlayerInventoryMixin", "SlotMixin", "InputSlotFillerMixin", "ExperienceRandomMixin", "EyeOfEnderEntityMixin", "BlockDropsMixin",
+		"LandPathNodeMakerMixin", "HostileEntityMixin", "LivingEntityMixin", "PlayerEntityMixin", "PlayerInventoryMixin", "SlotMixin", "InputSlotFillerMixin", "ItemDurabilityMixin", "EndSpikeFeatureMixin", "BedBlockMixin", "ExperienceRandomMixin", "EyeOfEnderEntityMixin", "BlockDropsMixin",
 		"access.ServerPlayerEntityAccessor", "access.SlotAccessor",
 		"seal.RegionFileMixin", "seal.PersistentStateMixin", "seal.WorldSaveHandlerMixin", "seal.LevelStorageSessionMixin"
 	],

@@ -37,18 +37,30 @@ public final class RunModifiers {
                     Type.INCREASE, 1.27, Items.LEATHER, true),
             new RunModifier("delusional", "Delusional", "Health and hunger bars are hidden.",
                     Type.INCREASE, 1.08, Items.SUSPICIOUS_STEW, true),
+            new RunModifier("brittle", "Brittle", "Tools' durability is quartered.",
+                    Type.INCREASE, 1.05, Items.WOODEN_PICKAXE, true),
+            new RunModifier("caged", "Caged", "Every End Crystal on an obsidian tower is caged.",
+                    Type.INCREASE, 1.12, Items.IRON_BARS, true),
+            new RunModifier("light_sleeper", "Light Sleeper", "Beds don't explode in The End.",
+                    Type.INCREASE, 1.25, Items.RED_BED, true),
 
             // difficulty Decrease
             new RunModifier("easy_mode", "Easy Mode", "Respawn at the start position of the latest split once.",
                     Type.DECREASE, 0.82, Items.RESPAWN_ANCHOR, true),
             new RunModifier("keep_inventory", "Keep Inventory", "Items are preserved after death once.",
                     Type.DECREASE, 0.68, Items.CHEST, true),
+            new RunModifier("magnet", "Magnet", "Nearby items get pulled to you.",
+                    Type.DECREASE, 0.95, Items.LODESTONE, true),
+            new RunModifier("second_wind", "Second Wind", "Survive a fatal hit and be invincible for 3s once.",
+                    Type.DECREASE, 0.85, Items.TOTEM_OF_UNDYING, true),
 
             // alternative
             new RunModifier("cursed", "Cursed", "Get a random status effect every 15s for 10s.",
                     Type.ALTERNATIVE, 0, Items.FERMENTED_SPIDER_EYE, true),
             new RunModifier("bubble", "Bubble", "Get Levitation I for 8s every 16s.",
-                    Type.ALTERNATIVE, 0, Items.SHULKER_SHELL, true)
+                    Type.ALTERNATIVE, 0, Items.SHULKER_SHELL, true),
+            new RunModifier("slippery", "Slippery", "Every block is as slippery as ice.",
+                    Type.ALTERNATIVE, 0, Items.ICE, true)
     ));
 
     private static final Set<String> selected = new LinkedHashSet<>();
