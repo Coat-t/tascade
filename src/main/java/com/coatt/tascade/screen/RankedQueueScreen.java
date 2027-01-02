@@ -4,8 +4,6 @@ import com.coatt.tascade.Colors;
 import com.coatt.tascade.TascadeConfig;
 import com.coatt.tascade.chat.MatchChatDock;
 import com.coatt.tascade.chat.MatchChatOverlay;
-import com.coatt.tascade.modifier.RunModifier;
-import com.coatt.tascade.modifier.RunModifiers;
 import com.coatt.tascade.network.RunState;
 import com.coatt.tascade.network.TascadeClient;
 import net.fabricmc.api.EnvType;
@@ -108,12 +106,6 @@ public class RankedQueueScreen extends TascadeScreen implements MatchChatDock {
             if (players != null) lines.add(Colors.text(players, Colors.MUTED));
             lines.add(Colors.text(QueueStatus.connection(), QueueStatus.connectionColor()));
             if (TascadeConfig.cheats()) lines.add(Colors.text("Cheats on: this match won't be rated", Colors.MUTED));
-            int modifiers = RunModifiers.selectedIds().size();
-            if (modifiers > 0) {
-                lines.add(Colors.text(modifiers + (modifiers == 1 ? " run modifier: " : " run modifiers: ")
-                        + RunModifier.format(RunModifiers.multiplier()) + " pp, pace "
-                        + RunModifier.format(RunModifiers.pace()), Colors.MUTED));
-            }
         }
         if (RunState.lastError != null) lines.add(Colors.text(RunState.lastError, Colors.BAD));
         return lines;

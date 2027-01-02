@@ -19,8 +19,6 @@ import java.util.Set;
 public final class RunModifiers {
     private RunModifiers() {}
 
-    // PP goes with time^-2 (backend pp.js), so pace is multiplier^(1/2)
-    public static final double CURVE_EXPONENT = 2;
     public static final int MAX_PER_RUN = 16;
 
     private static final List<RunModifier> ALL = Collections.unmodifiableList(Arrays.asList(
@@ -141,22 +139,8 @@ public final class RunModifiers {
         return round4(product);
     }
 
-    public static double pace() {
-        double product = 1;
-        for (RunModifier modifier : picked()) {
-            double pace = modifier.pace();
-            if (Double.isNaN(pace)) return Double.NaN;
-            product *= pace;
-        }
-        return round4(product);
-    }
-
-    // same rules as the backend's rankedRefusal
     public static String rankedRefusal() {
-        for (RunModifier modifier : picked()) {
-            if (modifier.type == Type.ALTERNATIVE) return modifier.name + " can't be played in ranked.";
-        }
-        return null;
+        return picked().isEmpty() ? null : "Ranked is played without run modifiers. Turn yours off to queue.";
     }
 
     public static List<RunModifier> picked() {
