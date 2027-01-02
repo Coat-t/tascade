@@ -51,7 +51,7 @@ public class RejoinScreen extends TascadeScreen {
     renderTopBar(matrices);
     RunResume.Saved left = offer.left;
     String still = left.ranked
-            ? "Your ranked match" + (left.opponentName != null ? " against " + left.opponentName : "") + " is still on."
+            ? "Your " + RunLabels.versus(left.mixed) + " match" + (left.opponentName != null ? " against " + left.opponentName : "") + " is still on."
             : "Your solo run is still on.";
     String clock = "The race has been going for "
             + RunLabels.time(System.currentTimeMillis() - offer.raceStartedAtMs).replaceAll("\\.\\d+$", "") + ".";

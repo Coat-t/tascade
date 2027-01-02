@@ -209,7 +209,8 @@ public final class ReplayListScreen extends TascadeScreen {
         JSONObject meta = entry.meta;
         long started = meta.optLong("startedAt", entry.modifiedMs);
         String when = RunLabels.ago(Instant.ofEpochMilli(started).toString());
-        String mode = !meta.has("mode") ? "?" : "RANKED".equals(meta.optString("mode")) ? "Ranked" : "Solo";
+        String mode = !meta.has("mode") ? "?" : "RANKED".equals(meta.optString("mode"))
+                ? RunLabels.versus(meta.optBoolean("mixed")) : "Solo";
         if (meta.has("opponentName")) {
             // your own name only takes up room, someone else's replay needs theirs
             String player = meta.optString("playerName", "Player");

@@ -57,7 +57,7 @@ public final class ReplayHud {
     private static List<String> infoLines(ReplayPlayer player) {
         JSONObject meta = player.meta;
         List<String> lines = new ArrayList<>();
-        String mode = "RANKED".equals(meta.optString("mode")) ? "Ranked mode" : "Solo mode";
+        String mode = ("RANKED".equals(meta.optString("mode")) ? RunLabels.versus(meta.optBoolean("mixed")) : "Solo") + " mode";
         String head = meta.has("opponentName")
                 ? meta.optString("playerName", "Player") + " vs " + meta.optString("opponentName")
                 : meta.optString("playerName", "Player") + " - " + mode;

@@ -154,9 +154,9 @@ public final class RaceHud {
 
         RenderSystem.disableDepthTest();
 
-        String mode = RunState.isRanked() ? "Ranked" : RunState.isRoom() ? roomName(textRenderer, width) : "Solo";
+        String mode = RunState.isRanked() ? RunLabels.versus(RunState.mixed) : RunState.isRoom() ? roomName(textRenderer, width) : "Solo";
         if (RunState.cheats) mode += ", cheats";
-        else if (RunState.isSolo() && RunState.ppMultiplier != 1) mode += ", " + RunModifier.format(RunState.ppMultiplier) + " pp";
+        else if ((RunState.isSolo() || RunState.isRanked()) && RunState.ppMultiplier != 1) mode += ", " + RunModifier.format(RunState.ppMultiplier) + " pp";
         textRenderer.drawWithShadow(matrices, mode, right - textRenderer.getWidth(mode), top, Colors.ACCENT);
         int lineY = top + LINE_HEIGHT;
         if (RunState.isRanked() && (RunState.pace != 1 || RunState.opponentPace != 1)) {

@@ -106,6 +106,7 @@ public final class RunFinish {
         }
         RunSummary ranked = new RunSummary(outcome, true, forfeit, timeMs, timeHolder, playerName,
                 opponentName, seedType, bastionType, playerSplits, opponentSplits, unrated);
+        ranked.mixed = RunState.mixed;
         ranked.provisional = provisional;
         if (ratingKnown) setRatings(ranked, eloDelta, newElo, ppAwarded, newTotalPP);
         show(client, ranked);
@@ -114,9 +115,10 @@ public final class RunFinish {
     public static RunSummary rankedAway(RunSummary.Outcome outcome, boolean forfeit, long timeMs, String timeHolder,
                                         String playerName, String opponentName, String seedType, String bastionType,
                                         Map<String, Long> playerSplits, Map<String, Long> opponentSplits,
-                                        boolean unrated) {
+                                        boolean unrated, boolean mixed) {
         RunSummary away = new RunSummary(outcome, true, forfeit, timeMs, timeHolder, playerName,
                 opponentName, seedType, bastionType, playerSplits, opponentSplits, unrated);
+        away.mixed = mixed;
         awaySummary = away;
         return away;
     }

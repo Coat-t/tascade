@@ -109,6 +109,9 @@ public class TascadeClient {
   private volatile String playerUuid = null;
 
   private volatile boolean needsRequeue = false;
+
+  // the last Mixed match, as a result doesn't say which mode's elo it changed
+  private volatile String mixedMatchId = null;
   private volatile long disconnectedAtMs = 0;
   // cleared by STATE_RESTORE or SOLO_RESTORED, see confirmRunHeld
   private volatile boolean awaitingRunRestore = false;
@@ -1094,6 +1097,7 @@ public class TascadeClient {
     RunState.matchId = data.optString("matchId", null);
     RunState.mode = RunState.Mode.RANKED;
     RunState.mixed = isMixed(data);
+    if (RunState.mixed) mixedMatchId = RunState.matchId;
     RunState.queueState = RunState.QueueState.NONE;
     RunState.draft = null;
     startWorldFromSeed(data, true, false, abandonSolo);
@@ -1110,6 +1114,7 @@ public class TascadeClient {
     DraftState draft = new DraftState(data, playerUuid);
     if (RunState.draft == null || !draft.isDone()) RunState.countdownSeconds = 0;
     RunState.draft = draft;
+    mixedMatchId = draft.matchId;
     RunState.queueState = RunState.QueueState.COUNTDOWN;
   }
 
@@ -1409,7 +1414,7 @@ public class TascadeClient {
       mc.execute(() -> {
         RunSummary summary = RunFinish.rankedAway(decided.outcome, decided.forfeit, decided.time,
                 decided.timeHolder, decided.playerName, away.opponent, away.seedType, away.bastionType,
-                away.playerSplits, away.opponentSplits, unrated);
+                away.playerSplits, away.opponentSplits, unrated, away.mixed);
         pendingNoticeInTascade = false;
         pendingNotice = parent -> {
           MatchSounds.result(decided.outcome);
@@ -1420,6 +1425,7 @@ public class TascadeClient {
     if (!RunState.isRanked()) {
       RunResume.Saved left = RunResume.saved();
       if (left != null && left.ranked && Objects.equals(left.matchId, data.optString("matchId", null))) {
+        if (left.mixed) mixedMatchId = left.matchId;
         RunResume.forget();
         RejoinOffer offer = rejoinOffer;
         boolean offerShown = offer != null && offer.shown;
@@ -1463,6 +1469,7 @@ public class TascadeClient {
 
   private static final class MatchSnapshot {
     final String matchId = RunState.matchId;
+    final boolean mixed = RunState.mixed;
     final String opponent = RunState.opponentName;
     final String seedType = RunState.seedType;
     final String bastionType = RunState.bastionType;
@@ -1525,7 +1532,8 @@ public class TascadeClient {
     int eloDelta = mine != null ? mine.optInt("eloDelta", 0) : 0;
     double ppAwarded = isMe(data.optString("winnerUuid", null)) ? data.optDouble("ppDelta", 0) : 0;
     // the menu shows the ranked elo
-    if (newElo != null && !RunState.mixed) Main.elo = newElo;
+    boolean mixed = mixedMatchId != null && mixedMatchId.equals(data.optString("matchId", null));
+    if (newElo != null && !mixed) Main.elo = newElo;
     if (!Double.isNaN(newTotalPP)) Main.pp = (int) Math.round(newTotalPP);
     MinecraftClient.getInstance().execute(() -> RunFinish.rankedRated(eloDelta, newElo, ppAwarded, newTotalPP));
   }
@@ -2054,6 +2062,8 @@ public class TascadeClient {
 
     RunState.mode = left.ranked ? RunState.Mode.RANKED : RunState.Mode.SOLO;
     RunState.matchId = left.matchId;
+    RunState.mixed = left.mixed;
+    if (left.mixed) mixedMatchId = left.matchId;
     RunState.opponentName = left.opponentName;
     RunState.opponentUuid = left.opponentUuid;
     RunState.opponentElo = left.opponentElo;

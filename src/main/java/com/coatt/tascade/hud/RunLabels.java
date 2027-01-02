@@ -15,6 +15,15 @@ import java.util.Locale;
 public final class RunLabels {
     private RunLabels() {}
 
+    public static String versus(boolean mixed) {
+        return mixed ? "Mixed" : "Ranked";
+    }
+
+    // the backend's name for a mode
+    public static String mode(String mode) {
+        return "solo".equals(mode) ? "Solo" : versus("mixed".equals(mode));
+    }
+
     public static String seedType(String seedType) {
         return titleCase(seedType);
     }

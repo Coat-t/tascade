@@ -64,7 +64,7 @@ public class RunResultScreen extends ResultScreen {
 
     @Override
     protected String context() {
-        StringBuilder context = new StringBuilder(summary.ranked ? "Ranked" : "Solo");
+        StringBuilder context = new StringBuilder(summary.ranked ? RunLabels.versus(summary.mixed) : "Solo");
         if (summary.seedType != null && !summary.seedType.isEmpty()) {
             context.append(", ").append(RunLabels.seedType(summary.seedType));
         }
@@ -213,7 +213,7 @@ public class RunResultScreen extends ResultScreen {
         int cardWidth = Math.min(MAX_CARD_WIDTH, sideBySide ? (width - GAP) / 2 : width);
         int y = top;
         if (hasElo()) {
-            card(matrices, left, y, cardWidth, "Elo", "", String.valueOf(summary.newElo), eloDelta(), eloDeltaColor());
+            card(matrices, left, y, cardWidth, summary.mixed ? "Mixed elo" : "Elo", "", String.valueOf(summary.newElo), eloDelta(), eloDeltaColor());
             if (sideBySide) left += cardWidth + GAP;
             else y += CARD_HEIGHT + (both ? GAP : 0);
         }
@@ -244,7 +244,7 @@ public class RunResultScreen extends ResultScreen {
             return y + LINE + 3;
         }
         List<String> parts = new ArrayList<>();
-        if (hasElo()) parts.add(summary.newElo + " elo (" + eloDelta() + ")");
+        if (hasElo()) parts.add(summary.newElo + (summary.mixed ? " Mixed elo (" : " elo (") + eloDelta() + ")");
         if (hasPp()) parts.add(RunLabels.pp(summary.ppAwarded) + (ppTotal().isEmpty() ? "" : " (" + ppTotal() + ")"));
         if (parts.isEmpty()) return y + 3;
         text(matrices, String.join(", ", parts), LEFT, y, Colors.TEXT);

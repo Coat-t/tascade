@@ -139,6 +139,7 @@ public final class ReplayRecorder {
         putIfPresent(meta, "bastionType", RunState.bastionType);
         if (RunState.cheats) meta.put("cheats", true);
         if (ranked) {
+            if (RunState.mixed) meta.put("mixed", true);
             putIfPresent(meta, "opponentName", RunState.opponentName);
             putIfPresent(meta, "opponentUuid", RunState.opponentUuid);
             meta.put("opponentElo", RunState.opponentElo);

@@ -24,6 +24,9 @@ public final class RunSummary {
     public final Map<String, Long> opponentSplits;
     public final boolean unrated;
 
+    // a ranked one that was played in Tascade Mixed
+    public volatile boolean mixed;
+
     public volatile boolean provisional;
 
     public volatile boolean room;

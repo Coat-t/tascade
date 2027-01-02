@@ -20,12 +20,26 @@ import static com.coatt.tascade.screen.TextTable.cell;
 
 @Environment(EnvType.CLIENT)
 public class LeaderboardScreen extends BackendScreen {
+    private enum Sort {
+        PP("pp", "Sort: pp"),
+        ELO("elo", "Sort: Elo"),
+        MIXED_ELO("mixedElo", "Sort: Mixed");
+
+        final String key;
+        final String label;
+
+        Sort(String key, String label) {
+            this.key = key;
+            this.label = label;
+        }
+    }
+
     private static final int TOP_PLAYERS = 100;
     private static final int SORT_WIDTH = 90;
     private static final int FACE_SIZE = 8;
     private static final int PLAYER_COLUMN = 1;
 
-    private boolean byElo = false;
+    private Sort sort = Sort.PP;
     private TextTable table = null;
     private JSONArray entries = null;
 
@@ -37,30 +51,22 @@ public class LeaderboardScreen extends BackendScreen {
     protected void init() {
         super.init();
         this.addButton(new ButtonWidget(EDGE + BACK_WIDTH + BUTTON_GAP, buttonRowY(), SORT_WIDTH, 20,
-                new LiteralText(sortLabel()), buttonWidget -> {
-                    byElo = !byElo;
-                    buttonWidget.setMessage(new LiteralText(sortLabel()));
+                new LiteralText(sort.label), buttonWidget -> {
+                    sort = Sort.values()[(sort.ordinal() + 1) % Sort.values().length];
+                    buttonWidget.setMessage(new LiteralText(sort.label));
                     scroll.toTop();
                     reload();
                 }));
     }
 
-    private String sortLabel() {
-        return byElo ? "Sort: Elo" : "Sort: pp";
-    }
-
-    private String sortBy() {
-        return byElo ? "elo" : "pp";
-    }
-
     @Override
     protected void send(Consumer<JSONObject> onReply) {
-        TascadeClient.getInstance().requestLeaderboardTop(sortBy(), TOP_PLAYERS, onReply);
+        TascadeClient.getInstance().requestLeaderboardTop(sort.key, TOP_PLAYERS, onReply);
     }
 
     @Override
     protected String cacheKey() {
-        return "leaderboard:" + sortBy();
+        return "leaderboard:" + sort.key;
     }
 
     @Override
@@ -78,7 +84,8 @@ public class LeaderboardScreen extends BackendScreen {
         table.column("Player").indent(FACE_SIZE + 4);
         TextTable.Column pp = table.column("pp").alignRight();
         TextTable.Column elo = table.column("Elo").alignRight();
-        (byElo ? elo : pp).highlight();
+        TextTable.Column mixedElo = table.column("Mixed Elo").alignRight();
+        (sort == Sort.PP ? pp : sort == Sort.ELO ? elo : mixedElo).highlight();
 
         for (int i = 0; i < entries.length(); i++) {
             JSONObject entry = entries.optJSONObject(i);
@@ -88,8 +95,9 @@ public class LeaderboardScreen extends BackendScreen {
             table.row(
                     cell(String.valueOf(entry.optInt("rank")), Colors.MUTED),
                     cell(entry.optString("username", "Unknown"), mine ? Colors.ACCENT : Colors.TEXT),
-                    cell(RunLabels.pp(entry.optDouble("pp", 0)), byElo ? Colors.MUTED : Colors.TEXT),
-                    cell(String.valueOf(entry.optInt("elo")), byElo ? Colors.TEXT : Colors.MUTED));
+                    cell(RunLabels.pp(entry.optDouble("pp", 0)), sort == Sort.PP ? Colors.TEXT : Colors.MUTED),
+                    cell(String.valueOf(entry.optInt("elo")), sort == Sort.ELO ? Colors.TEXT : Colors.MUTED),
+                    cell(String.valueOf(entry.optInt("mixedElo")), sort == Sort.MIXED_ELO ? Colors.TEXT : Colors.MUTED));
         }
 
         table.stretch().render(matrices, this.textRenderer, LEFT, TOP, this.width - 2 * LEFT, contentBottom(), mouseX, mouseY, true,

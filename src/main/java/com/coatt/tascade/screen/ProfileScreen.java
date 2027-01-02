@@ -117,11 +117,11 @@ public class ProfileScreen extends BackendScreen {
         int row = playsTable.rowAt(mouseX, mouseY);
         if (row < 0 || row >= shownPlays.size()) return false;
         JSONObject play = shownPlays.get(row);
-        boolean ranked = "ranked".equals(play.optString("mode"));
-        String id = play.optString(ranked ? "matchId" : "runId", "");
+        String mode = play.optString("mode");
+        String id = play.optString("solo".equals(mode) ? "runId" : "matchId", "");
         if (id.isEmpty()) return false;
         this.client.getSoundManager().play(PositionedSoundInstance.master(SoundEvents.UI_BUTTON_CLICK, 1.0F));
-        this.client.openScreen(new MatchDetailsScreen(this, ranked, id));
+        this.client.openScreen(new MatchDetailsScreen(this, mode, id));
         return true;
     }
 
@@ -135,25 +135,19 @@ public class ProfileScreen extends BackendScreen {
         table.row(cell("Performance", Colors.MUTED),
                 cell(RunLabels.pp(profile.optDouble("performancePoints", 0)), Colors.TEXT),
                 cell(rank(ranks, "pp"), Colors.MUTED));
-        table.row(cell("Elo", Colors.MUTED),
+        table.row(cell("Ranked elo", Colors.MUTED),
                 cell(String.valueOf(profile.optInt("elo")), Colors.TEXT),
                 cell(rank(ranks, "elo"), Colors.MUTED));
+        table.row(cell("Mixed elo", Colors.MUTED),
+                cell(String.valueOf(profile.optInt("mixedElo")), Colors.TEXT),
+                cell(rank(ranks, "mixedElo"), Colors.MUTED));
 
         // older backends send no stats
         JSONObject stats = data.optJSONObject("stats");
         if (stats == null) return table;
 
-        JSONObject ranked = stats.optJSONObject("ranked");
-        int played = ranked != null ? ranked.optInt("played") : 0;
-        if (played > 0) {
-            int wins = ranked.optInt("wins");
-            table.row(cell("Ranked", Colors.MUTED),
-                    cell(wins + "W " + ranked.optInt("losses") + "L " + ranked.optInt("draws") + "D", Colors.TEXT),
-                    cell(Math.round(100.0 * wins / played) + "% won", Colors.MUTED));
-        } else {
-            table.row(cell("Ranked", Colors.MUTED), cell("-", Colors.MUTED),
-                    cell("", Colors.MUTED));
-        }
+        record(table, "Ranked", stats.optJSONObject("ranked"));
+        record(table, "Mixed", stats.optJSONObject("mixed"));
 
         JSONObject solo = stats.optJSONObject("solo");
         int completed = solo != null ? solo.optInt("completed") : 0;
@@ -168,6 +162,18 @@ public class ProfileScreen extends BackendScreen {
                         hasBest ? Colors.TEXT : Colors.MUTED),
                 cell("", Colors.MUTED));
         return table;
+    }
+
+    private static void record(TextTable table, String label, JSONObject record) {
+        int played = record != null ? record.optInt("played") : 0;
+        if (played == 0) {
+            table.row(cell(label, Colors.MUTED), cell("-", Colors.MUTED), cell("", Colors.MUTED));
+            return;
+        }
+        int wins = record.optInt("wins");
+        table.row(cell(label, Colors.MUTED),
+                cell(wins + "W " + record.optInt("losses") + "L " + record.optInt("draws") + "D", Colors.TEXT),
+                cell(Math.round(100.0 * wins / played) + "% won", Colors.MUTED));
     }
 
     private static String rank(JSONObject ranks, String key) {
@@ -194,7 +200,7 @@ public class ProfileScreen extends BackendScreen {
             shown.add(play);
             table.row(
                     cell(String.valueOf(play.optInt("rank", i + 1)), Colors.MUTED),
-                    cell("ranked".equals(play.optString("mode")) ? "Ranked" : "Solo", Colors.TEXT),
+                    cell(RunLabels.mode(play.optString("mode")), Colors.TEXT),
                     TextTable.modifiers(RunModifiers.fromJson(play.optJSONArray("modifiers"))),
                     TextTable.seed(play.optString("seedType"), play.optString("bastionType")),
                     cell(play.isNull("rtaMs") ? "-" : RunLabels.time(play.optLong("rtaMs")), Colors.TEXT),

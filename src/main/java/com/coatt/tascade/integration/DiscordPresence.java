@@ -100,7 +100,7 @@ public final class DiscordPresence {
         String opponent = RunState.opponentName;
         return opponent != null
                 ? me() + " vs " + opponent + " (" + RunState.opponentElo + " elo)"
-                : "Ranked match";
+                : RunLabels.versus(RunState.mixed) + " match";
     }
 
     private static String me() {
@@ -120,7 +120,7 @@ public final class DiscordPresence {
 
     private static JSONObject finished(RunSummary summary) {
         String details = summary.ranked
-                ? (summary.opponentName != null ? me() + " vs " + summary.opponentName : "Ranked match")
+                ? (summary.opponentName != null ? me() + " vs " + summary.opponentName : RunLabels.versus(summary.mixed) + " match")
                 : summary.room ? "Custom room" : "Solo run";
         return activity(details, summary.title().getString() + " (" + RunLabels.time(summary.timeMs)+ ")");
     }
@@ -130,7 +130,7 @@ public final class DiscordPresence {
         boolean own = runner.isEmpty() || runner.equals(client.getSession().getUsername());
         String details = own ? "Watching a replay" : "Watching " + runner + "'s replay";
         String run = "RANKED".equals(meta.optString("mode"))
-                ? (meta.has("opponentName") ? (runner.isEmpty() ? me() : runner) + " vs " + meta.optString("opponentName") : "Ranked match")
+                ? (meta.has("opponentName") ? (runner.isEmpty() ? me() : runner) + " vs " + meta.optString("opponentName") : RunLabels.versus(meta.optBoolean("mixed")) + " match")
                 : "Solo run";
         String state = run + ", " + ReplayControlScreen.outcome(meta);
         if (meta.has("finalRtaMs")) state += " (" + RunLabels.time(meta.optLong("finalRtaMs")) + ")";

@@ -14,6 +14,7 @@ public final class RunResume {
 
   public static final class Saved {
     public final boolean ranked;
+    public final boolean mixed;
     public final String worldName;
     public final String matchId;
     public final String seedId;
@@ -29,6 +30,7 @@ public final class RunResume {
 
     private Saved(JSONObject json) {
       ranked = json.optBoolean("ranked");
+      mixed = json.optBoolean("mixed");
       worldName = json.optString("worldName", null);
       matchId = json.optString("matchId", null);
       seedId = json.optString("seedId", null);
@@ -52,6 +54,7 @@ public final class RunResume {
   public static synchronized void save(String seedId, JSONObject seed) {
     JSONObject json = new JSONObject();
     json.put("ranked", RunState.isRanked());
+    json.put("mixed", RunState.isRanked() && RunState.mixed);
     json.put("worldName", RunRecorder.getWorldName());
     if (RunState.matchId != null) json.put("matchId", RunState.matchId);
     if (seedId != null) json.put("seedId", seedId);

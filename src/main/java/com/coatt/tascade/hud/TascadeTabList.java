@@ -27,7 +27,7 @@ public final class TascadeTabList {
 
     public static Text header() {
         MutableText title = colored("Tascade v" + UpdateCheck.currentVersion(), Colors.ACCENT);
-        MutableText mode = colored(RunState.isRanked() ? "Ranked mode" : RunState.isRoom() ? roomName() : "Solo mode",
+        MutableText mode = colored(RunState.isRanked() ? RunLabels.versus(RunState.mixed) + " mode" : RunState.isRoom() ? roomName() : "Solo mode",
                 Colors.TEXT);
         return padded(title, mode);
     }

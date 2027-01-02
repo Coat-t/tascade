@@ -26,6 +26,7 @@ public class MatchHistoryScreen extends PagedScreen {
     private enum Filter {
         ALL("all", "Show: All"),
         RANKED("ranked", "Show: Ranked"),
+        MIXED("mixed", "Show: Mixed"),
         SOLO("solo", "Show: Solo");
 
         final String mode;
@@ -114,19 +115,20 @@ public class MatchHistoryScreen extends PagedScreen {
         String id = entry != null ? entry.optString("id", "") : "";
         if (id.isEmpty()) return false;
         this.client.getSoundManager().play(PositionedSoundInstance.master(SoundEvents.UI_BUTTON_CLICK, 1.0F));
-        this.client.openScreen(new MatchDetailsScreen(this, "ranked".equals(entry.optString("mode")), id));
+        this.client.openScreen(new MatchDetailsScreen(this, entry.optString("mode"), id));
         return true;
     }
 
     private TextTable.Cell[] row(JSONObject entry, boolean versus) {
-        boolean ranked = "ranked".equals(entry.optString("mode"));
+        String mode = entry.optString("mode");
+        boolean ranked = !"solo".equals(mode);
         JSONObject opponent = entry.optJSONObject("opponent");
         int eloDelta = entry.optInt("eloDelta");
         double pp = entry.optDouble("pp", 0);
 
         List<TextTable.Cell> cells = new ArrayList<>();
         cells.add(cell(RunLabels.ago(entry.optString("createdAt", null)), Colors.MUTED));
-        if (filter == Filter.ALL) cells.add(cell(ranked ? "Ranked" : "Solo", Colors.TEXT));
+        if (filter == Filter.ALL) cells.add(cell(RunLabels.mode(mode), Colors.TEXT));
         cells.add(result(entry.optString("result", ""), entry.optBoolean("isWinner"), ranked));
         if (versus) {
             cells.add(cell(opponent != null ? opponent.optString("username", "Unknown") : "", Colors.TEXT));

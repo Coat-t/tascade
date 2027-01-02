@@ -42,6 +42,7 @@ public class MatchDetailsScreen extends BackendScreen {
     private static final int REPLAY_WIDTH = 120;
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("MMM d, yyyy 'at' HH:mm", Locale.ENGLISH);
 
+    // or Mixed, which the backend keeps with them
     private final boolean ranked;
     private final String id;
     private final List<JSONObject> players = new ArrayList<>();
@@ -54,9 +55,9 @@ public class MatchDetailsScreen extends BackendScreen {
     private String replayNote;
     private ButtonWidget replayButton;
 
-    public MatchDetailsScreen(Screen parent, boolean ranked, String id) {
-        super(new LiteralText(ranked ? "Ranked Match" : "Solo Run"), parent);
-        this.ranked = ranked;
+    public MatchDetailsScreen(Screen parent, String mode, String id) {
+        super(new LiteralText(RunLabels.mode(mode) + ("solo".equals(mode) ? " Run" : " Match")), parent);
+        this.ranked = !"solo".equals(mode);
         this.id = id;
     }
 
