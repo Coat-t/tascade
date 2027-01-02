@@ -19,7 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Environment(EnvType.CLIENT)
-public class RankedQueueScreen extends TascadeScreen implements MatchChatDock {
+public class QueueScreen extends TascadeScreen implements MatchChatDock {
     private final Screen parent;
     private final int bottomPadding = 10;
     private static final int PANEL_TOP = 28;
@@ -28,8 +28,8 @@ public class RankedQueueScreen extends TascadeScreen implements MatchChatDock {
 
     private int statusBottom = 0;
 
-    public RankedQueueScreen(Screen parent) {
-        super(new LiteralText("Ranked queue"));
+    public QueueScreen(Screen parent) {
+        super(new LiteralText(QueueStatus.mode() + " queue"));
         this.parent = parent;
     }
 

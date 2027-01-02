@@ -17,6 +17,11 @@ public final class RunState {
   public static volatile String matchId = null;
 
   public static volatile QueueState queueState = QueueState.NONE;
+  // whether the queue or match is Tascade Mixed's rather than ranked's
+  public static volatile boolean mixed = false;
+  // from a Mixed match being found until its world starts
+  public static volatile DraftState draft = null;
+  public static volatile long draftStartedAtMs = 0;
   public static volatile int queueSize = 0;
   public static volatile int countdownSeconds = 0;
   public static volatile long queueStartedAtMs = 0;
@@ -58,6 +63,7 @@ public final class RunState {
 
   // mirrors the server's SEED_CHANGE_WINDOW_MS
   private static final long OPENING_WINDOW_MS = 120_000;
+  private static final long DRAFT_FORFEIT_DELAY_MS = 60_000;
 
   public static volatile Vote pendingVote = Vote.NONE;
   public static volatile boolean pendingVoteIsMine = false;
@@ -118,6 +124,12 @@ public final class RunState {
     if (mode != Mode.RANKED || !inOpeningWindow()) return 0;
     long left = OPENING_WINDOW_MS - (System.currentTimeMillis() - raceStartedAtMs);
     return (int) Math.max(1, (left + 999) / 1000);
+  }
+
+  // 0 once they can, or if the start is unknown
+  public static int secondsUntilDraftForfeit() {
+    long left = DRAFT_FORFEIT_DELAY_MS - (System.currentTimeMillis() - draftStartedAtMs);
+    return (int) Math.max(0, (left + 999) / 1000);
   }
 
   // an unknown start (e.g. after reconnecting) counts as past it

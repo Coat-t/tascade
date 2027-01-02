@@ -49,6 +49,19 @@ public enum SeedIcon {
         return icons;
     }
 
+    static SeedIcon byType(String type) {
+        for (SeedIcon icon : values()) {
+            if (icon.name().equalsIgnoreCase(type)) return icon;
+        }
+        return null;
+    }
+
+    void draw(MatrixStack matrices, int x, int y, int size) {
+        MinecraftClient.getInstance().getTextureManager().bindTexture(texture);
+        RenderSystem.color4f(1f, 1f, 1f, 1f);
+        DrawableHelper.drawTexture(matrices, x, y, size, size, 0f, 0f, SIZE, SIZE, SIZE, SIZE);
+    }
+
     static int rowWidth(int count) {
         return count <= 0 ? 0 : count * (SIZE + GAP) - GAP;
     }
@@ -57,9 +70,7 @@ public enum SeedIcon {
     static SeedIcon drawRow(MatrixStack matrices, List<SeedIcon> icons, int x, int y, int mouseX, int mouseY) {
         SeedIcon hovered = null;
         for (SeedIcon icon : icons) {
-            MinecraftClient.getInstance().getTextureManager().bindTexture(icon.texture);
-            RenderSystem.color4f(1f, 1f, 1f, 1f);
-            DrawableHelper.drawTexture(matrices, x, y, 0f, 0f, SIZE, SIZE, SIZE, SIZE);
+            icon.draw(matrices, x, y, SIZE);
             if (mouseX >= x && mouseX < x + SIZE && mouseY >= y && mouseY < y + SIZE) hovered = icon;
             x += SIZE + GAP;
         }

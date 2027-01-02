@@ -7,6 +7,7 @@ import com.coatt.tascade.modifier.RunModifiers;
 import com.coatt.tascade.network.RoomState;
 import com.coatt.tascade.network.RunState;
 import com.coatt.tascade.network.TascadeClient;
+import com.coatt.tascade.replay.gui.Icon;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.screen.Screen;
@@ -31,6 +32,7 @@ public class PlayScreen extends TascadeScreen {
     private static final int PANELS = 3;
     private static final int PANEL_PADDING = 10;
     private static final int CONTENT_TOP = 32;
+    private static final int ROOMS_BUTTON_WIDTH = 90;
 
     private static final int RECENT_MATCHES = 5;
     private static final int RESULT_SIZE = 14;
@@ -44,8 +46,8 @@ public class PlayScreen extends TascadeScreen {
 
     private final Screen parent;
     private final BackendReply profile = new BackendReply();
-    private final BackendReply history = new BackendReply();
-    private int queueSize = -1;
+    private final VersusMode ranked = new VersusMode(false);
+    private final VersusMode mixed = new VersusMode(true);
     private long queuePolledAtMs = 0;
     private boolean queuePollPending = false;
 
@@ -53,17 +55,10 @@ public class PlayScreen extends TascadeScreen {
     private long soloCountdownStartMs = -1;
     private long soloStartedAtMs = -1;
     private int buttonY;
-    private ButtonWidget queueButton;
-    private ButtonWidget createRoomButton;
-    private ButtonWidget joinRoomButton;
-    private ButtonWidget openRoomButton;
-    private boolean roomRequested = false;
-    private long roomRequestedAtMs = 0;
+    private ButtonWidget roomsButton;
     private int panelTop;
     private int panelWidth;
     private int soloLeft;
-    private int rankedLeft;
-    private int roomLeft;
 
     public PlayScreen(Screen parent) {
         super(new LiteralText("Play"));
@@ -74,38 +69,33 @@ public class PlayScreen extends TascadeScreen {
     protected void init() {
         panelWidth = Math.min(MAX_PANEL_WIDTH, (this.width - 2 * LEFT - (PANELS - 1) * PANEL_GAP) / PANELS);
         soloLeft = (this.width - PANELS * panelWidth - (PANELS - 1) * PANEL_GAP) / 2;
-        rankedLeft = soloLeft + panelWidth + PANEL_GAP;
-        roomLeft = rankedLeft + panelWidth + PANEL_GAP;
-        int bottom = this.height - 20 - 10 - 6 - RunModifiersScreen.pickedStripHeight();
+        ranked.left = soloLeft + panelWidth + PANEL_GAP;
+        mixed.left = ranked.left + panelWidth + PANEL_GAP;
+        int bottom = this.height - 20 - 10 - 6;
         panelTop = TOP_BAR_BOTTOM + Math.max(0, (bottom - TOP_BAR_BOTTOM - PANEL_HEIGHT) / 2);
         buttonY = panelTop + PANEL_HEIGHT - PANEL_PADDING - 20;
-        int buttonWidth = panelWidth - 2 * PANEL_PADDING;
+        // vanilla buttons draw an odd width one pixel short
+        int buttonWidth = (panelWidth - 2 * PANEL_PADDING) / 2 * 2;
 
         this.addButton(new ButtonWidget(LEFT, this.height - 20 - 10, 80, 20, new LiteralText("Back"),
                 buttonWidget -> onClose()));
-        this.addButton(RunModifiersScreen.bottomCenterButton(this.width, this.height, "Run Modifiers",
-                buttonWidget -> this.client.openScreen(new RunModifiersScreen(this))));
+        boolean anyPicked = !RunModifiers.picked().isEmpty();
+        FlatButton modifiersButton = this.addButton(new FlatButton(soloLeft + PANEL_PADDING, buttonY - 24,
+                anyPicked ? 20 : buttonWidth, 20, new LiteralText("Run Modifiers"),
+                buttonWidget -> this.client.openScreen(new RunModifiersScreen(this)),
+                (button, matrices, mouseX, mouseY) -> {
+                    if (anyPicked) this.renderTooltip(matrices, button.getMessage(), mouseX, mouseY);
+                }));
+        if (anyPicked) modifiersButton.icon = Icon.SETTINGS;
         soloButton = this.addButton(new ButtonWidget(soloLeft + PANEL_PADDING, buttonY, buttonWidth, 20,
                 new LiteralText("New run"), buttonWidget -> soloCountdownStartMs =
                         soloCountdownStartMs < 0 ? System.currentTimeMillis() : -1,
                 this::runTooltip));
-        queueButton = this.addButton(new ButtonWidget(rankedLeft + PANEL_PADDING, buttonY, buttonWidth, 20,
-                new LiteralText(queueButtonLabel()), buttonWidget -> {
-                    TascadeClient.getInstance().joinQueue();
-                    this.client.openScreen(new RankedQueueScreen(this));
-                }, this::runTooltip));
-        createRoomButton = this.addButton(new ButtonWidget(roomLeft + PANEL_PADDING, buttonY - 24, buttonWidth, 20,
-                new LiteralText("Create room"), buttonWidget -> {
-                    roomRequested = true;
-                    roomRequestedAtMs = System.currentTimeMillis();
-                    TascadeClient.getInstance().createRoom();
-                }, this::offlineTooltip));
-        joinRoomButton = this.addButton(new ButtonWidget(roomLeft + PANEL_PADDING, buttonY, buttonWidth, 20,
-                new LiteralText(this.textRenderer.getWidth("Join with code") + 8 <= buttonWidth ? "Join with code" : "Join"),
-                buttonWidget -> this.client.openScreen(new JoinRoomScreen(this)),
-                this::offlineTooltip));
-        openRoomButton = this.addButton(new ButtonWidget(roomLeft + PANEL_PADDING, buttonY, buttonWidth, 20,
-                new LiteralText("Open room"), buttonWidget -> this.client.openScreen(new RoomLobbyScreen(this))));
+        addQueueButton(ranked, buttonWidth);
+        addQueueButton(mixed, buttonWidth);
+        roomsButton = this.addButton(new ButtonWidget(this.width - LEFT - ROOMS_BUTTON_WIDTH, this.height - 20 - 10,
+                ROOMS_BUTTON_WIDTH, 20, new LiteralText("Custom Rooms"), buttonWidget -> this.client.openScreen(
+                        RoomState.inRoom() ? new RoomLobbyScreen(this) : new CustomRoomsScreen(this))));
         updateButtons();
 
         // init runs again on resize, only the first one fetches
@@ -113,24 +103,27 @@ public class PlayScreen extends TascadeScreen {
             TascadeClient tascade = TascadeClient.getInstance();
             tascade.requestProfile(null, 1, profile.request());
             // a few extra, in case some of the latest were cancelled
-            tascade.requestHistory(null, "ranked", 1, RECENT_MATCHES * 2, history.request());
+            tascade.requestHistory(null, "ranked", 1, RECENT_MATCHES * 2, ranked.history.request());
+            tascade.requestHistory(null, "mixed", 1, RECENT_MATCHES * 2, mixed.history.request());
             pollQueue();
         }
+    }
+
+    private void addQueueButton(VersusMode mode, int width) {
+        mode.button = this.addButton(new ButtonWidget(mode.left + PANEL_PADDING, buttonY, width, 20,
+                new LiteralText(mode.buttonLabel()), buttonWidget -> {
+                    TascadeClient.getInstance().joinQueue(mode.mixed);
+                    this.client.openScreen(new QueueScreen(this));
+                }, this::runTooltip));
     }
 
     @Override
     public void tick() {
         super.tick();
-        if (RoomState.inRoom() && roomRequested) {
-            roomRequested = false;
-            this.client.openScreen(new RoomLobbyScreen(this));
-            return;
-        }
         if (!RoomState.inRoom() && RoomState.removedReason != null) {
             this.client.openScreen(RoomLobbyScreen.removedNotice(this));
             return;
         }
-        if (roomRequested && !TascadeClient.roomRequestPending()) roomRequested = false;
         updateButtons();
         if (soloCountdownStartMs >= 0 && System.currentTimeMillis() - soloCountdownStartMs >= SOLO_COUNTDOWN_MS) {
             soloCountdownStartMs = -1;
@@ -148,7 +141,9 @@ public class PlayScreen extends TascadeScreen {
         queuePollPending = true;
         TascadeClient.getInstance().requestQueueInfo(reply -> {
             queuePollPending = false;
-            if (!reply.has("error")) queueSize = reply.optInt("size", 0);
+            if (reply.has("error")) return;
+            ranked.queueSize = reply.optInt("size", 0);
+            mixed.queueSize = reply.optInt("mixed", 0);
         });
     }
 
@@ -163,23 +158,20 @@ public class PlayScreen extends TascadeScreen {
         soloButton.active = online && !inRoom && !starting;
         if (!soloButton.active) soloCountdownStartMs = -1;
         soloButton.setMessage(new LiteralText(starting ? "Starting..."
-                : soloCountdownStartMs >= 0 ? "Cancel" : "New run"));
-        queueButton.active = (online && !inRoom && RunModifiers.rankedRefusal() == null) || RunState.isQueued();
-        queueButton.setMessage(new LiteralText(queueButtonLabel()));
-        createRoomButton.visible = !inRoom;
-        joinRoomButton.visible = !inRoom;
-        openRoomButton.visible = inRoom;
-        boolean pending = TascadeClient.roomRequestPending();
-        createRoomButton.active = online && !pending;
-        createRoomButton.setMessage(new LiteralText(pending && roomRequested ? "Creating..." : "Create room"));
-        joinRoomButton.active = online && !pending;
+                : soloCountdownStartMs >= 0 ? "Cancel (" + soloSecondsLeft() + ")" : "New run"));
+        for (VersusMode mode : new VersusMode[] {ranked, mixed}) {
+            mode.button.active = RunState.isQueued() ? mode.queued()
+                    : online && !inRoom && RunModifiers.queueRefusal(mode.mixed) == null;
+            mode.button.setMessage(new LiteralText(mode.buttonLabel()));
+        }
+        roomsButton.setMessage(new LiteralText(inRoom ? "Open Room" : "Custom Rooms"));
     }
 
     private void runTooltip(ButtonWidget button, MatrixStack matrices, int mouseX, int mouseY) {
         if (button.active) {
             if (button == soloButton && RunState.isQueued() && soloCountdownStartMs < 0) {
                 this.renderTooltip(matrices, this.textRenderer.wrapLines(new LiteralText(
-                        "You stay in the ranked queue. When a match starts, this run is abandoned."), 200),
+                        "You stay in the " + QueueStatus.mode() + " queue. When a match starts, this run is abandoned."), 200),
                         mouseX, mouseY);
             }
             return;
@@ -189,22 +181,16 @@ public class PlayScreen extends TascadeScreen {
             this.renderTooltip(matrices, new LiteralText("Leave your room first."), mouseX, mouseY);
             return;
         }
-        String refusal = button == queueButton ? RunModifiers.rankedRefusal() : null;
+        if (button != soloButton && RunState.isQueued()) {
+            this.renderTooltip(matrices, new LiteralText("You're in the " + QueueStatus.mode() + " queue."), mouseX, mouseY);
+            return;
+        }
+        String refusal = button == soloButton ? null : RunModifiers.queueRefusal(button == mixed.button);
         if (refusal != null && TascadeClient.getInstance().isOnline()) {
             this.renderTooltip(matrices, this.textRenderer.wrapLines(new LiteralText(refusal), 200), mouseX, mouseY);
             return;
         }
         offlineTooltip(button, matrices, mouseX, mouseY);
-    }
-
-    private void offlineTooltip(ButtonWidget button, MatrixStack matrices, int mouseX, int mouseY) {
-        if (button.active) return;
-        this.renderTooltip(matrices, new LiteralText(RunState.connected ? "Signing in to Tascade..." : "Reconnecting to Tascade..."),
-                mouseX, mouseY);
-    }
-
-    private static String queueButtonLabel() {
-        return RunState.isQueued() ? "View queue" : "Start queuing";
     }
 
     @Override
@@ -235,10 +221,10 @@ public class PlayScreen extends TascadeScreen {
         this.renderBackground(matrices);
         renderTopBar(matrices);
         renderSoloPanel(matrices);
-        renderRankedPanel(matrices);
-        renderRoomPanel(matrices);
-        List<StringRenderable> pickedTooltip = RunModifiersScreen.renderPickedStrip(matrices, this.client, this.width,
-                this.width / 2, this.height - 20 - 10, mouseX, mouseY);
+        renderVersusPanel(matrices, ranked);
+        renderVersusPanel(matrices, mixed);
+        List<StringRenderable> pickedTooltip = RunModifiersScreen.renderPicked(matrices, this.client,
+                soloLeft + PANEL_PADDING + 24, panelWidth - 2 * PANEL_PADDING - 24, buttonY - 23, mouseX, mouseY);
         super.render(matrices, mouseX, mouseY, delta);
         if (pickedTooltip != null) this.renderTooltip(matrices, pickedTooltip, mouseX, mouseY);
     }
@@ -258,25 +244,26 @@ public class PlayScreen extends TascadeScreen {
         } else {
             drawCentered(matrices, "-", center, y, Colors.MUTED);
         }
-        if (soloCountdownStartMs >= 0) {
-            long left = SOLO_COUNTDOWN_MS - (System.currentTimeMillis() - soloCountdownStartMs);
-            long seconds = Math.max(1, (left + 999) / 1000);
-            drawCentered(matrices, "Starting in " + seconds + "...", center, buttonY - 14, Colors.TEXT);
-        }
     }
 
-    private void renderRankedPanel(MatrixStack matrices) {
-        int center = panel(matrices, rankedLeft, "Ranked mode");
+    private long soloSecondsLeft() {
+        long left = SOLO_COUNTDOWN_MS - (System.currentTimeMillis() - soloCountdownStartMs);
+        return Math.max(1, (left + 999) / 1000);
+    }
+
+    private void renderVersusPanel(MatrixStack matrices, VersusMode mode) {
+        int center = panel(matrices, mode.left, mode.mixed ? "Tascade Mixed" : "Ranked mode");
         int y = panelTop + CONTENT_TOP;
+        int queueSize = mode.queueSize;
         String queue = queueSize < 0 ? "..." : queueSize + (queueSize == 1 ? " player" : " players") + " in queue";
         drawCentered(matrices, queue, center, y, Colors.TEXT);
         y += 18;
         drawSmallCentered(matrices, "Match history", center, y, Colors.MUTED);
         y += 11;
 
-        JSONObject data = history.data();
+        JSONObject data = mode.history.data();
         if (data == null) {
-            String note = history.failure() == null ? "Loading..." : "-";
+            String note = mode.history.failure() == null ? "Loading..." : "-";
             drawCentered(matrices, note, center, y + 3, Colors.MUTED);
             return;
         }
@@ -291,32 +278,6 @@ public class PlayScreen extends TascadeScreen {
             drawResult(matrices, match, x, y);
             x += RESULT_SIZE + RESULT_GAP;
         }
-    }
-
-    private void renderRoomPanel(MatrixStack matrices) {
-        int center = panel(matrices, roomLeft, "Custom room");
-        int y = panelTop + CONTENT_TOP;
-        RoomState.Room room = RoomState.room();
-        if (room != null) {
-            drawCentered(matrices, trimTo(room.settings.name, panelWidth - 2 * PANEL_PADDING), center, y, Colors.TEXT);
-            y += 12;
-            int players = room.members.size();
-            drawSmallCentered(matrices, RoomState.shownCode(room.code) + ", " + players + (players == 1 ? " player" : " players"),
-                    center, y, Colors.MUTED);
-            return;
-        }
-        String error = RoomState.lastError;
-        if (error != null && roomRequestedAtMs > 0 && RoomState.lastErrorAtMs >= roomRequestedAtMs) {
-            for (StringRenderable line : this.textRenderer.wrapLines(new LiteralText(error), panelWidth - 2 * PANEL_PADDING)) {
-                if (y > panelTop + PANEL_HEIGHT - PANEL_PADDING - 44 - 9) break;
-                this.textRenderer.drawWithShadow(matrices, line, center - this.textRenderer.getWidth(line) / 2f, y,
-                        Colors.BAD);
-                y += 10;
-            }
-            return;
-        }
-        drawSmallCentered(matrices, "Private races", center, y, Colors.MUTED);
-        drawSmallCentered(matrices, "with friends", center, y + 10, Colors.MUTED);
     }
 
     private static List<JSONObject> recentResults(JSONArray entries) {
@@ -354,11 +315,6 @@ public class PlayScreen extends TascadeScreen {
         return center;
     }
 
-    private String trimTo(String text, int width) {
-        if (this.textRenderer.getWidth(text) <= width) return text;
-        return this.textRenderer.trimToWidth(text, Math.max(0, width - this.textRenderer.getWidth("..."))) + "...";
-    }
-
     private void drawCentered(MatrixStack matrices, String text, int center, int y, int color) {
         this.textRenderer.drawWithShadow(matrices, text, center - this.textRenderer.getWidth(text) / 2f, y, color);
     }
@@ -372,5 +328,25 @@ public class PlayScreen extends TascadeScreen {
         matrices.scale(scale, scale, 1f);
         this.textRenderer.drawWithShadow(matrices, text, 0, 0, color);
         matrices.pop();
+    }
+
+    private static final class VersusMode {
+        final boolean mixed;
+        final BackendReply history = new BackendReply();
+        int queueSize = -1;
+        int left;
+        ButtonWidget button;
+
+        VersusMode(boolean mixed) {
+            this.mixed = mixed;
+        }
+
+        boolean queued() {
+            return RunState.isQueued() && RunState.mixed == mixed;
+        }
+
+        String buttonLabel() {
+            return queued() ? "View queue" : "Start queuing";
+        }
     }
 }

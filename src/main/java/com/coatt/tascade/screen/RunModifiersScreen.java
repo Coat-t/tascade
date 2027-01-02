@@ -55,7 +55,6 @@ public class RunModifiersScreen extends TascadeScreen {
     private static final int TOOLTIP_WIDTH = 180;
     private static final int PICKED_FRAME = 18;
     private static final int PICKED_GAP = 2;
-    private static final int PICKED_ABOVE = 3;
     private static final int BUTTON_GAP = 6;
     private static final Identifier READY_ICON = new Identifier("realms", "textures/gui/realms/trial_icon.png");
     private static final int READY_SIZE = 8;
@@ -96,19 +95,27 @@ public class RunModifiersScreen extends TascadeScreen {
                 new LiteralText(label), onPress);
     }
 
-    static int pickedStripHeight() {
-        return RunModifiers.picked().isEmpty() ? 0 : PICKED_FRAME + PICKED_ABOVE;
-    }
-
-    static List<StringRenderable> renderPickedStrip(MatrixStack matrices, MinecraftClient client, int screenWidth,
-                                                    int centerX, int buttonTop, int mouseX, int mouseY) {
+    // centered in the width, with a count for those that don't fit
+    static List<StringRenderable> renderPicked(MatrixStack matrices, MinecraftClient client, int left, int width, int y,
+                                               int mouseX, int mouseY) {
         List<RunModifier> picked = RunModifiers.picked();
-        if (picked.isEmpty()) return null;
-        int rowWidth = iconRowWidth(picked.size());
-        int x = Math.max(MARGIN, Math.min(centerX - rowWidth / 2, screenWidth - MARGIN - rowWidth));
-        int y = buttonTop - PICKED_ABOVE - PICKED_FRAME;
-        RunModifier hovered = renderIconRow(matrices, client, picked, x, y, mouseX, mouseY);
-        return hovered != null ? details(client.textRenderer, hovered) : null;
+        int slots = (width + PICKED_GAP) / (PICKED_FRAME + PICKED_GAP);
+        boolean overflows = picked.size() > slots;
+        List<RunModifier> shown = overflows ? picked.subList(0, Math.max(0, slots - 1)) : picked;
+        int x = left + (width - iconRowWidth(overflows ? slots : shown.size())) / 2;
+        RunModifier hovered = renderIconRow(matrices, client, shown, x, y, mouseX, mouseY);
+        if (hovered != null) return details(client.textRenderer, hovered);
+        if (!overflows) return null;
+
+        List<RunModifier> hidden = picked.subList(shown.size(), picked.size());
+        String more = "+" + hidden.size();
+        int moreX = x + shown.size() * (PICKED_FRAME + PICKED_GAP);
+        client.textRenderer.drawWithShadow(matrices, more, moreX + (PICKED_FRAME - client.textRenderer.getWidth(more)) / 2f,
+                y + (PICKED_FRAME - 8) / 2f, Colors.MUTED);
+        if (mouseX < moreX || mouseX >= moreX + PICKED_FRAME || mouseY < y || mouseY >= y + PICKED_FRAME) return null;
+        List<StringRenderable> names = new ArrayList<>();
+        for (RunModifier modifier : hidden) names.add(Colors.text(modifier.name, modifier.type.color));
+        return names;
     }
 
     static boolean forcedIn(Map<String, String> rules, String id) {
@@ -379,7 +386,7 @@ public class RunModifiersScreen extends TascadeScreen {
         column.scroll = Math.max(0, Math.min(column.scroll, maxScroll(column)));
     }
 
-    private static void outline(MatrixStack matrices, int x, int y, int width, int height, int color) {
+    static void outline(MatrixStack matrices, int x, int y, int width, int height, int color) {
         fill(matrices, x, y, x + width, y + 1, color);
         fill(matrices, x, y + height - 1, x + width, y + height, color);
         fill(matrices, x, y + 1, x + 1, y + height - 1, color);

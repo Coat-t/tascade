@@ -23,14 +23,16 @@ public class JoinRoomScreen extends TascadeScreen {
     private static final int BUTTON_GAP = 8;
 
     private final Screen parent;
+    private final Screen lobbyParent;
     private long shownSinceMs = System.currentTimeMillis();
     private TextFieldWidget codeField;
     private FlatButton joinButton;
     private int fieldY;
 
-    public JoinRoomScreen(Screen parent) {
+    public JoinRoomScreen(Screen parent, Screen lobbyParent) {
         super(new LiteralText("Join a room"));
         this.parent = parent;
+        this.lobbyParent = lobbyParent;
     }
 
     @Override
@@ -60,7 +62,7 @@ public class JoinRoomScreen extends TascadeScreen {
         super.tick();
         codeField.tick();
         if (RoomState.inRoom()) {
-            this.client.openScreen(new RoomLobbyScreen(parent));
+            this.client.openScreen(new RoomLobbyScreen(lobbyParent));
             return;
         }
         updateButtons();

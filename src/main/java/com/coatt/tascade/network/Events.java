@@ -49,7 +49,9 @@ public final class Events {
   public static final String SEAL_MISMATCH        = "seal:mismatch";
   public static final String REPLAY_UPLOAD        = "replay:upload";
   public static final String REPLAY_UPLOADED      = "replay:uploaded";
+  public static final String DRAFT_CHOOSE         = "draft:choose";
   // server → client
+  public static final String DRAFT_STATE              = "draft:state";
   public static final String AUTH_CHALLENGE           = "auth:challenge";
   public static final String AUTH_SUCCESS             = "auth:success";
   public static final String AUTH_FAILURE             = "auth:failure";

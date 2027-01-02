@@ -6,6 +6,10 @@ import com.coatt.tascade.network.RunState;
 public final class QueueStatus {
     private QueueStatus() {}
 
+    public static String mode() {
+        return RunState.mixed ? "Mixed" : "Ranked";
+    }
+
     public static boolean matchFound() {
         return RunState.queueState == RunState.QueueState.COUNTDOWN;
     }

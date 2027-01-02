@@ -11,8 +11,10 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.util.Window;
 import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.text.LiteralText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import org.lwjgl.opengl.GL11;
@@ -105,6 +107,12 @@ public abstract class TascadeScreen extends Screen {
             this.drawStringWithShadow(matrices, this.textRenderer, failed,
                     this.width - 14 - this.textRenderer.getWidth(failed), y, Colors.BAD);
         }
+    }
+
+    protected void offlineTooltip(ButtonWidget button, MatrixStack matrices, int mouseX, int mouseY) {
+        if (button.active) return;
+        this.renderTooltip(matrices, new LiteralText(RunState.connected ? "Signing in to Tascade..." : "Reconnecting to Tascade..."),
+                mouseX, mouseY);
     }
 
     // a dark plate behind text, so it doesn't depend on what the background shows there

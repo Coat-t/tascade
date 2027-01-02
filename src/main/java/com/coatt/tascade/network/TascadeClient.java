@@ -19,7 +19,9 @@ import com.coatt.tascade.world.RunWorldOpening;
 import com.coatt.tascade.world.WorldSeeds;
 import com.coatt.tascade.world.WorldSnapshot;
 import com.coatt.tascade.screen.BackendCache;
+import com.coatt.tascade.screen.DraftScreen;
 import com.coatt.tascade.screen.MainScreen;
+import com.coatt.tascade.screen.PlayScreen;
 import com.coatt.tascade.screen.RaceWaitScreen;
 import com.coatt.tascade.screen.RejoinScreen;
 import com.coatt.tascade.screen.RunResultScreen;
@@ -36,6 +38,7 @@ import net.minecraft.advancement.Advancement;
 import net.minecraft.advancement.AdvancementDisplay;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.DownloadingTerrainScreen;
+import net.minecraft.client.gui.screen.LevelLoadingScreen;
 import net.minecraft.client.gui.screen.ProgressScreen;
 import net.minecraft.client.gui.screen.SaveLevelScreen;
 import net.minecraft.client.gui.screen.Screen;
@@ -77,6 +80,7 @@ import java.util.function.Function;
 
 public class TascadeClient {
   private Socket socket;
+  private static final String MIXED = "mixed";
   private static final String SERVER_URL = "https://tascadebackend-production.up.railway.app";
   private static final int API_TIMEOUT_MS = 8_000;
   private static final long REQUEST_TIMEOUT_MS = 30_000;
@@ -248,6 +252,7 @@ public class TascadeClient {
         boolean reconnectedMidRun = disconnectedAtMs > 0 && RunState.isRunning();
         disconnectedAtMs = 0;
         flushPendingActions();
+        if (RunState.draft != null) confirmDraftHeld();
         if (reconnectedMidRun) confirmRunHeld();
         else if (!RunState.isRunning() && RunResume.saved() != null) checkLeftRun();
         if (RoomState.inRoom()) confirmRoomHeld();
@@ -299,6 +304,10 @@ public class TascadeClient {
         JSONObject data = (JSONObject) args[0];
         String mode = data.optString("mode", "");
         if ("match".equals(mode)) {
+          if (inDraft(data)) {
+            startMatch(data);
+            return;
+          }
           if (!RunState.isRanked()) {
             RunResume.Saved left = RunResume.saved();
             if (left != null && left.ranked && Objects.equals(left.matchId, data.optString("matchId", null))) {
@@ -323,6 +332,16 @@ public class TascadeClient {
           RunState.queueState = RunState.QueueState.NONE;
           chat(Colors.text("Reconnected to your match.", Colors.GOOD));
           MinecraftClient.getInstance().execute(this::showReconnected);
+        } else if ("draft".equals(mode)) {
+          JSONObject opponent = data.getJSONObject("opponent");
+          RunState.mixed = isMixed(data);
+          setOpponent(opponent);
+          if (RunState.draft == null) RunState.draftStartedAtMs = 0;
+          updateDraft(data);
+          String name = RunState.opponentName;
+          MatchChat.post(() -> {
+            if (!MatchChat.isOpen()) MatchChat.open(name);
+          });
         } else if ("countdown".equals(mode)) {
           RunState.queueState = RunState.QueueState.COUNTDOWN;
           RunState.countdownSeconds = data.optInt("seconds", MATCH_COUNTDOWN_SECONDS);
@@ -343,6 +362,7 @@ public class TascadeClient {
         RunState.queueSize = data.optInt("size", 0);
         // matched players leave the queue, so a status now means the match fell through
         if (!RunState.isRunning()) {
+          RunState.mixed = isMixed(data);
           RunState.queueState = RunState.QueueState.QUEUE;
         }
       } catch (Exception e) {
@@ -352,11 +372,10 @@ public class TascadeClient {
 
     socket.on(Events.MATCH_FOUND, args -> {
       try {
-        JSONObject opponent = ((JSONObject) args[0]).getJSONObject("opponent");
-        String name = opponent.optString("username", "Opponent");
-        RunState.opponentName = name;
-        RunState.opponentElo = opponent.optInt("elo", 0);
-        RunState.opponentUuid = opponent.optString("uuid", null);
+        JSONObject data = (JSONObject) args[0];
+        RunState.mixed = isMixed(data);
+        setOpponent(data.getJSONObject("opponent"));
+        String name = RunState.opponentName;
         RunState.queueState = RunState.QueueState.COUNTDOWN;
         MatchSounds.matchFound();
         if (RunState.isSolo()) {
@@ -380,14 +399,18 @@ public class TascadeClient {
       }
     });
 
+    socket.on(Events.DRAFT_STATE, args -> {
+      try {
+        if (RunState.draft == null) RunState.draftStartedAtMs = System.currentTimeMillis();
+        updateDraft((JSONObject) args[0]);
+      } catch (Exception e) {
+        e.printStackTrace();
+      }
+    });
+
     socket.on(Events.GAME_START, args -> {
       try {
-        JSONObject data = (JSONObject) args[0];
-        boolean abandonSolo = RunState.isSolo();
-        RunState.matchId = data.optString("matchId", null);
-        RunState.mode = RunState.Mode.RANKED;
-        RunState.queueState = RunState.QueueState.NONE;
-        startWorldFromSeed(data, true, false, abandonSolo);
+        startMatch((JSONObject) args[0]);
       } catch (Exception e) {
         e.printStackTrace();
       }
@@ -479,7 +502,10 @@ public class TascadeClient {
         clearMenuCache();
         JSONObject data = (JSONObject) args[0];
         String matchId = data.optString("matchId", null);
-        if (matchId != null && matchId.equals(announcedMatchId)) {
+        if (inDraft(data)) {
+          applyMatchRatings(data);
+          endDraft(draftEndReason(data));
+        } else if (matchId != null && matchId.equals(announcedMatchId)) {
           applyMatchRatings(data);
         } else {
           announceMatchResult(data, true);
@@ -645,7 +671,8 @@ public class TascadeClient {
       RunState.connected = false;
       RunState.latencyMs = -1;
       pingSentAtMs = 0;
-      if (RunState.isQueued()) needsRequeue = true;
+      // a draft goes on without us, and is restored when we're back
+      if (RunState.isQueued() && RunState.draft == null) needsRequeue = true;
     });
 
     socket.io().on(Manager.EVENT_RECONNECT_ATTEMPT, args -> {
@@ -1012,18 +1039,19 @@ public class TascadeClient {
 
   // ranked mode
 
-  public void joinQueue() {
+  public void joinQueue(boolean mixed) {
     if (!debounce(Events.JOIN_QUEUE)) return;
     if (RunState.isQueued()) return;
     if (leftAwaiting != null) {
       RunState.lastError = "Your last match is still waiting on its result.";
       return;
     }
-    String refusal = RunModifiers.rankedRefusal();
+    String refusal = RunModifiers.queueRefusal(mixed);
     if (refusal != null) {
       RunState.lastError = refusal;
       return;
     }
+    RunState.mixed = mixed;
     RunState.queueState = RunState.QueueState.QUEUE;
     RunState.queueStartedAtMs = System.currentTimeMillis();
     RunState.queueSize = 0;
@@ -1055,8 +1083,95 @@ public class TascadeClient {
     queueOrEmit(Events.JOIN_QUEUE, queueOptions());
   }
 
+  private static void setOpponent(JSONObject opponent) {
+    RunState.opponentName = opponent.optString("username", "Opponent");
+    RunState.opponentElo = opponent.optInt("elo", 0);
+    RunState.opponentUuid = opponent.optString("uuid", null);
+  }
+
+  private void startMatch(JSONObject data) {
+    boolean abandonSolo = RunState.isSolo();
+    RunState.matchId = data.optString("matchId", null);
+    RunState.mode = RunState.Mode.RANKED;
+    RunState.mixed = isMixed(data);
+    RunState.queueState = RunState.QueueState.NONE;
+    RunState.draft = null;
+    startWorldFromSeed(data, true, false, abandonSolo);
+  }
+
+  // Mixed's draft
+
+  private static boolean inDraft(JSONObject data) {
+    DraftState draft = RunState.draft;
+    return draft != null && Objects.equals(draft.matchId, data.optString("matchId", null));
+  }
+
+  private void updateDraft(JSONObject data) {
+    DraftState draft = new DraftState(data, playerUuid);
+    if (RunState.draft == null || !draft.isDone()) RunState.countdownSeconds = 0;
+    RunState.draft = draft;
+    RunState.queueState = RunState.QueueState.COUNTDOWN;
+  }
+
+  public void chooseInDraft(String type) {
+    // not queued while offline, it could land in the next phase
+    DraftState draft = RunState.draft;
+    if (!isOnline() || draft == null || !debounce(Events.DRAFT_CHOOSE + draft.phase)) return;
+    socket.emit(Events.DRAFT_CHOOSE, new JSONObject().put("type", type));
+  }
+
+  public void forfeitDraft() {
+    queueOrEmit(Events.MATCH_FORFEIT);
+  }
+
+  private String draftEndReason(JSONObject result) {
+    if (!"FORFEIT".equals(result.optString("result"))) return "The match was canceled before it started.";
+    return Objects.equals(playerUuid, result.optString("winnerUuid", null))
+            ? RunState.opponentName + " forfeited during the draft, so you won the match."
+            : "You forfeited during the draft, so you lost the match.";
+  }
+
+  private void endDraft(String reason) {
+    RunState.draft = null;
+    RunState.queueState = RunState.QueueState.NONE;
+    MinecraftClient mc = MinecraftClient.getInstance();
+    mc.execute(() -> {
+      if (mc.world != null) {
+        chat(Colors.text(reason, Colors.HIGHLIGHT));
+        return;
+      }
+      mc.openScreen(new RunNoticeScreen(draftMenu(), "The match is over", reason));
+    });
+  }
+
+  // like confirmRunHeld
+  private void confirmDraftHeld() {
+    DraftState before = RunState.draft;
+    socket.emit(Events.LATENCY_PING, new Object[0], ack -> {
+      if (RunState.draft == before) endDraft("When you reconnected, Tascade no longer had this match.");
+    });
+  }
+
+  private static Screen draftMenu() {
+    return new PlayScreen(new MainScreen(new TitleScreen()));
+  }
+
+  private void tickDraft() {
+    MinecraftClient mc = MinecraftClient.getInstance();
+    Screen screen = mc.currentScreen;
+    if (RunState.draft == null || mc.getOverlay() != null || screen instanceof DraftScreen
+            || screen instanceof LevelLoadingScreen || screen instanceof DownloadingTerrainScreen
+            || screen instanceof ProgressScreen || screen instanceof SaveLevelScreen) return;
+    mc.openScreen(new DraftScreen(mc.world != null ? null : draftMenu()));
+  }
+
+  private static boolean isMixed(JSONObject data) {
+    return MIXED.equals(data.optString("matchMode"));
+  }
+
   private static JSONObject queueOptions() {
     JSONObject options = new JSONObject();
+    options.put("matchMode", RunState.mixed ? MIXED : "ranked");
     options.put("allowBot", TascadeConfig.rankedBot());
     options.put("cheats", TascadeConfig.cheats());
     return options;
@@ -1409,7 +1524,8 @@ public class TascadeClient {
     double newTotalPP = mine != null ? mine.optDouble("newTotalPP", Double.NaN) : Double.NaN;
     int eloDelta = mine != null ? mine.optInt("eloDelta", 0) : 0;
     double ppAwarded = isMe(data.optString("winnerUuid", null)) ? data.optDouble("ppDelta", 0) : 0;
-    if (newElo != null) Main.elo = newElo;
+    // the menu shows the ranked elo
+    if (newElo != null && !RunState.mixed) Main.elo = newElo;
     if (!Double.isNaN(newTotalPP)) Main.pp = (int) Math.round(newTotalPP);
     MinecraftClient.getInstance().execute(() -> RunFinish.rankedRated(eloDelta, newElo, ppAwarded, newTotalPP));
   }
@@ -1723,6 +1839,7 @@ public class TascadeClient {
   public void tickConnection() {
     tickLeftRun();
     tickRejoinArrival();
+    tickDraft();
     if ((RunState.rejoined || RunState.worldReset) && RunState.isRunning() && RunState.raceStartedAtMs > 0
             && MinecraftClient.getInstance().player != null) {
       Main.pinRunClock(RunState.raceStartedAtMs);

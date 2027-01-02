@@ -21,10 +21,10 @@ public final class QueueStatusOverlay {
 
     public static void render(MinecraftClient client, int top) {
         if (!RunState.isQueued()) return;
-        if (client.currentScreen instanceof RankedQueueScreen) return;
+        if (client.currentScreen instanceof QueueScreen || client.currentScreen instanceof DraftScreen) return;
 
         String[][] lines = {
-                {"Ranked", SEPARATOR, QueueStatus.connection()},
+                {QueueStatus.mode(), SEPARATOR, QueueStatus.connection()},
                 {QueueStatus.status(), SEPARATOR, QueueStatus.elapsedTime()},
         };
         int[][] colors = {

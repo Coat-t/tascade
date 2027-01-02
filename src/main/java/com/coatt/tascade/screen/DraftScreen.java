@@ -1,0 +1,238 @@
+package com.coatt.tascade.screen;
+
+import com.coatt.tascade.Colors;
+import com.coatt.tascade.Main;
+import com.coatt.tascade.chat.MatchChatDock;
+import com.coatt.tascade.chat.MatchChatOverlay;
+import com.coatt.tascade.hud.RunLabels;
+import com.coatt.tascade.modifier.RunModifier;
+import com.coatt.tascade.network.DraftState;
+import com.coatt.tascade.network.RunState;
+import com.coatt.tascade.network.TascadeClient;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.util.Rect2i;
+import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.text.LiteralText;
+import net.minecraft.util.Identifier;
+
+import java.util.List;
+
+@Environment(EnvType.CLIENT)
+public class DraftScreen extends TascadeScreen implements MatchChatDock {
+    private static final Identifier DRAFT_BACKGROUND = Main.id("textures/gui/background_draft.png");
+    private static final int TOP_MARGIN = 10;
+    private static final int CARDS = 3;
+    private static final int CARD_WIDTH = 116;
+    private static final int CARD_HEIGHT = 84;
+    private static final int CARD_GAP = 10;
+    private static final int SEED_ICON = 20;
+    private static final int MODIFIER_FRAME = 18;
+    private static final int MINI_WIDTH = 40;
+    private static final int MINI_HEIGHT = 20;
+    private static final int MINI_GAP = 4;
+    private static final int FACE = 8;
+    // from the top of the opponent's name to the bottom of the card buttons
+    private static final int CONTENT_HEIGHT = 166;
+    private static final int DIMMED = 0xB0101414;
+
+    private final Screen parent;
+    private final ButtonWidget[] cardButtons = new ButtonWidget[CARDS];
+    private DraftState draft = RunState.draft;
+    private ButtonWidget forfeitButton;
+    private boolean confirmingForfeit = false;
+    private boolean forfeited = false;
+    private int top;
+    private int cardsLeft;
+    private int cardsTop;
+    private RunModifier hovered;
+
+    public DraftScreen(Screen parent) {
+        super(new LiteralText("Draft"));
+        this.parent = parent;
+    }
+
+    @Override
+    protected void init() {
+        top = TOP_MARGIN + Math.max(0, (this.height - TOP_MARGIN - 36 - CONTENT_HEIGHT) / 3);
+        cardsLeft = (this.width - CARDS * CARD_WIDTH - (CARDS - 1) * CARD_GAP) / 2;
+        cardsTop = top + CONTENT_HEIGHT - 24 - CARD_HEIGHT;
+        for (int i = 0; i < CARDS; i++) {
+            int index = i;
+            cardButtons[i] = this.addButton(new ButtonWidget(cardX(i), cardsTop + CARD_HEIGHT + 4, CARD_WIDTH, 20,
+                    LiteralText.EMPTY, buttonWidget -> TascadeClient.getInstance().chooseInDraft(draft.mine.get(index).type)));
+        }
+        forfeitButton = this.addButton(new ButtonWidget(14, TOP_MARGIN, 80, 20,
+                new LiteralText(confirmingForfeit ? "Are you sure?" : "Forfeit"), buttonWidget -> {
+                    if (confirmingForfeit) {
+                        TascadeClient.getInstance().forfeitDraft();
+                        forfeited = true;
+                        updateButtons();
+                        return;
+                    }
+                    confirmingForfeit = true;
+                    buttonWidget.setMessage(new LiteralText("Are you sure?"));
+                }, this::forfeitTooltip));
+        updateButtons();
+    }
+
+    private int cardX(int index) {
+        return cardsLeft + index * (CARD_WIDTH + CARD_GAP);
+    }
+
+    @Override
+    public void tick() {
+        DraftState latest = RunState.draft;
+        if (latest == null) {
+            // a started match takes the screen itself
+            if (!RunState.isRanked()) this.client.openScreen(parent);
+            return;
+        }
+        draft = latest;
+        updateButtons();
+    }
+
+    private void forfeitTooltip(ButtonWidget button, MatrixStack matrices, int mouseX, int mouseY) {
+        int seconds = RunState.secondsUntilDraftForfeit();
+        if (button.active || seconds == 0) return;
+        this.renderTooltip(matrices, new LiteralText("You can forfeit in " + seconds
+                + (seconds == 1 ? " second" : " seconds")), mouseX, mouseY);
+    }
+
+    private void updateButtons() {
+        forfeitButton.active = !forfeited && RunState.secondsUntilDraftForfeit() == 0;
+        boolean ban = DraftState.BAN.equals(draft.phase);
+        boolean online = TascadeClient.getInstance().isOnline();
+        for (int i = 0; i < CARDS; i++) {
+            ButtonWidget button = cardButtons[i];
+            button.visible = !draft.isDone() && i < draft.mine.size();
+            if (!button.visible) continue;
+            DraftState.Pair pair = draft.mine.get(i);
+            button.active = online && !draft.chosen && !pair.isBanned() && !pair.isPicked();
+            button.setMessage(new LiteralText(pair.isBanned() ? "Banned" : pair.isPicked() ? "Picked" : ban ? "Ban" : "Pick"));
+        }
+    }
+
+    @Override
+    protected Identifier backgroundImage() {
+        return DRAFT_BACKGROUND;
+    }
+
+    @Override
+    public Rect2i matchChatArea() {
+        int chatTop = cardsTop + CARD_HEIGHT + 4 + 20 + 6;
+        return new Rect2i(14, chatTop, Math.min(MatchChatOverlay.width(this.client), this.width - 28),
+                this.height - 10 - chatTop);
+    }
+
+    @Override
+    public boolean shouldCloseOnEsc() {
+        return false;
+    }
+
+    @Override
+    public void render(MatrixStack matrices, int mouseX, int mouseY, float delta) {
+        this.renderBackground(matrices);
+        hovered = null;
+        renderOpponent(matrices, mouseX, mouseY);
+
+        int lineY = cardsTop - 12;
+        this.textRenderer.drawWithShadow(matrices, phaseLabel(), cardsLeft, lineY,
+                DraftState.BAN.equals(draft.phase) ? Colors.BAD : Colors.ACCENT);
+        if (draft.isDone()) {
+            renderCard(matrices, 0, draft.pickedOverworld, mouseX, mouseY);
+            renderCard(matrices, 1, draft.pickedBastion, mouseX, mouseY);
+            renderDecrease(matrices, mouseX, mouseY);
+        } else {
+            String status = !RunState.connected ? QueueStatus.connection()
+                    : draft.opponentChosen ? "Opponent is ready" : "Opponent is choosing...";
+            this.textRenderer.drawWithShadow(matrices, status,
+                    this.width - cardsLeft - this.textRenderer.getWidth(status), lineY, QueueStatus.connectionColor());
+            for (int i = 0; i < Math.min(CARDS, draft.mine.size()); i++) {
+                renderCard(matrices, i, draft.mine.get(i), mouseX, mouseY);
+            }
+        }
+        super.render(matrices, mouseX, mouseY, delta);
+        if (hovered != null) {
+            this.renderTooltip(matrices, RunModifiersScreen.details(this.textRenderer, hovered), mouseX, mouseY);
+        }
+    }
+
+    private String phaseLabel() {
+        if (draft.isDone()) {
+            return RunState.countdownSeconds > 0 ? "Starting in " + RunState.countdownSeconds + "s" : "Finding a seed...";
+        }
+        long seconds = Math.max(0, (draft.endsAtMs - System.currentTimeMillis() + 999) / 1000);
+        return (DraftState.BAN.equals(draft.phase) ? "Ban" : "Pick") + " phase (" + seconds + "s)";
+    }
+
+    private void renderOpponent(MatrixStack matrices, int mouseX, int mouseY) {
+        String name = RunState.opponentName + " (" + RunState.opponentElo + " elo)";
+        int x = (this.width - FACE - 4 - this.textRenderer.getWidth(name)) / 2;
+        PlayerHeads.draw(matrices, RunState.opponentUuid, x, top, FACE);
+        this.textRenderer.drawWithShadow(matrices, name, x + FACE + 4, top, Colors.TEXT);
+        if (draft.isDone()) return;
+
+        List<DraftState.Pair> pairs = draft.theirs;
+        int miniX = (this.width - pairs.size() * (MINI_WIDTH + MINI_GAP) + MINI_GAP) / 2;
+        int miniY = top + 13;
+        for (DraftState.Pair pair : pairs) {
+            fill(matrices, miniX, miniY, miniX + MINI_WIDTH, miniY + MINI_HEIGHT, Colors.PANEL);
+            SeedIcon icon = SeedIcon.byType(pair.type);
+            if (icon != null) icon.draw(matrices, miniX + 5, miniY + 5, SeedIcon.SIZE);
+            if (pair.modifier != null) this.itemRenderer.renderInGui(pair.modifier.icon(), miniX + 20, miniY + 2);
+            renderStatus(matrices, pair, miniX, miniY, MINI_WIDTH, MINI_HEIGHT);
+            hover(pair.modifier, miniX, miniY, MINI_WIDTH, MINI_HEIGHT, mouseX, mouseY);
+            miniX += MINI_WIDTH + MINI_GAP;
+        }
+    }
+
+    private void renderCard(MatrixStack matrices, int index, DraftState.Pair pair, int mouseX, int mouseY) {
+        int x = cardX(index);
+        int center = x + CARD_WIDTH / 2;
+        fill(matrices, x, cardsTop, x + CARD_WIDTH, cardsTop + CARD_HEIGHT, Colors.PANEL);
+        if (pair == null) return;
+        SeedIcon icon = SeedIcon.byType(pair.type);
+        if (icon != null) icon.draw(matrices, center - SEED_ICON / 2, cardsTop + 7, SEED_ICON);
+        drawCenteredString(matrices, this.textRenderer, icon != null ? icon.label : RunLabels.seedType(pair.type),
+                center, cardsTop + 31, Colors.TEXT);
+        if (pair.modifier != null) renderModifier(matrices, pair.modifier, center, cardsTop + 46);
+        renderStatus(matrices, pair, x, cardsTop, CARD_WIDTH, CARD_HEIGHT);
+        hover(pair.modifier, x, cardsTop, CARD_WIDTH, CARD_HEIGHT, mouseX, mouseY);
+    }
+
+    private void renderDecrease(MatrixStack matrices, int mouseX, int mouseY) {
+        int x = cardX(2);
+        fill(matrices, x, cardsTop, x + CARD_WIDTH, cardsTop + CARD_HEIGHT, Colors.PANEL);
+        if (draft.decrease == null) return;
+        drawCenteredString(matrices, this.textRenderer, "Bonus", x + CARD_WIDTH / 2, cardsTop + 31, Colors.TEXT);
+        renderModifier(matrices, draft.decrease, x + CARD_WIDTH / 2, cardsTop + 46);
+        hover(draft.decrease, x, cardsTop, CARD_WIDTH, CARD_HEIGHT, mouseX, mouseY);
+    }
+
+    private void renderModifier(MatrixStack matrices, RunModifier modifier, int center, int y) {
+        int x = center - MODIFIER_FRAME / 2;
+        RunModifiersScreen.outline(matrices, x, y, MODIFIER_FRAME, MODIFIER_FRAME, Colors.opaque(modifier.type.color));
+        this.itemRenderer.renderInGui(modifier.icon(), x + 1, y + 1);
+        drawCenteredString(matrices, this.textRenderer, modifier.name, center, y + MODIFIER_FRAME + 4, modifier.type.color);
+    }
+
+    private void renderStatus(MatrixStack matrices, DraftState.Pair pair, int x, int y, int width, int height) {
+        if (pair.isPicked() && !draft.isDone()) {
+            RunModifiersScreen.outline(matrices, x, y, width, height, Colors.opaque(Colors.ACCENT));
+        }
+        if (!pair.isBanned()) return;
+        matrices.push();
+        // in front of the item, which is drawn well off the GUI plane
+        matrices.translate(0, 0, 300);
+        fill(matrices, x, y, x + width, y + height, DIMMED);
+        RunModifiersScreen.outline(matrices, x, y, width, height, Colors.opaque(Colors.BAD));
+        matrices.pop();
+    }
+
+    private void hover(RunModifier modifier, int x, int y, int width, int height, int mouseX, int mouseY) {
+        if (mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height) hovered = modifier;
+    }
+}

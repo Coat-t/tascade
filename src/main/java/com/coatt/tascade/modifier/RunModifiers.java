@@ -139,8 +139,10 @@ public final class RunModifiers {
         return round4(product);
     }
 
-    public static String rankedRefusal() {
-        return picked().isEmpty() ? null : "Ranked is played without run modifiers. Turn yours off to queue.";
+    public static String queueRefusal(boolean mixed) {
+        if (picked().isEmpty()) return null;
+        return mixed ? "In Tascade Mixed run modifiers are drafted. Turn yours off to queue."
+                : "Ranked is played without run modifiers. Turn yours off to queue.";
     }
 
     public static List<RunModifier> picked() {

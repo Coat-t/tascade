@@ -6,7 +6,7 @@ import com.coatt.tascade.modifier.ModifierEffects;
 import com.coatt.tascade.network.RunState;
 import com.coatt.tascade.network.TascadeClient;
 import com.coatt.tascade.replay.play.ReplayPlayer;
-import com.coatt.tascade.screen.RankedQueueScreen;
+import com.coatt.tascade.screen.QueueScreen;
 import com.coatt.tascade.screen.StartTransition;
 import net.minecraft.client.Keyboard;
 import net.minecraft.client.MinecraftClient;
@@ -47,8 +47,8 @@ public abstract class KeyboardMixin {
             || !TascadeKeys.LEAVE_QUEUE.matchesKey(key, scancode)) return;
     if (RunState.queueState != RunState.QueueState.QUEUE) return;
 
-    if (client.currentScreen instanceof RankedQueueScreen) {
-      ((RankedQueueScreen) client.currentScreen).cancel();
+    if (client.currentScreen instanceof QueueScreen) {
+      ((QueueScreen) client.currentScreen).cancel();
     } else {
       TascadeClient.getInstance().leaveQueue();
     }

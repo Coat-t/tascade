@@ -83,7 +83,7 @@ public final class DiscordPresence {
         }
         if (RunState.isQueued()) {
             String state = QueueStatus.matchFound() ? "Match found" : "Searching for opponent";
-            return activity("In the ranked queue", state);
+            return activity("In the " + QueueStatus.mode() + " queue", state);
         }
         if (client.world != null) {
             return activity("Playing Minecraft", null);
