@@ -3,6 +3,7 @@ package com.coatt.tascade.screen;
 import com.coatt.tascade.Colors;
 import com.coatt.tascade.hud.HudScale;
 import com.coatt.tascade.hud.RunLabels;
+import com.coatt.tascade.modifier.RunModifiers;
 import com.coatt.tascade.network.RoomState;
 import com.coatt.tascade.network.RunState;
 import com.coatt.tascade.network.TascadeClient;
@@ -163,7 +164,7 @@ public class PlayScreen extends TascadeScreen {
         if (!soloButton.active) soloCountdownStartMs = -1;
         soloButton.setMessage(new LiteralText(starting ? "Starting..."
                 : soloCountdownStartMs >= 0 ? "Cancel" : "New run"));
-        queueButton.active = (online && !inRoom) || RunState.isQueued();
+        queueButton.active = (online && !inRoom && RunModifiers.rankedRefusal() == null) || RunState.isQueued();
         queueButton.setMessage(new LiteralText(queueButtonLabel()));
         createRoomButton.visible = !inRoom;
         joinRoomButton.visible = !inRoom;
@@ -186,6 +187,11 @@ public class PlayScreen extends TascadeScreen {
         if (button == soloButton && soloStartedAtMs >= 0) return;
         if (RoomState.inRoom()) {
             this.renderTooltip(matrices, new LiteralText("Leave your room first."), mouseX, mouseY);
+            return;
+        }
+        String refusal = button == queueButton ? RunModifiers.rankedRefusal() : null;
+        if (refusal != null && TascadeClient.getInstance().isOnline()) {
+            this.renderTooltip(matrices, this.textRenderer.wrapLines(new LiteralText(refusal), 200), mouseX, mouseY);
             return;
         }
         offlineTooltip(button, matrices, mouseX, mouseY);

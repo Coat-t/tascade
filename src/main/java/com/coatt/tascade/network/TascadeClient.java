@@ -1059,7 +1059,6 @@ public class TascadeClient {
     JSONObject options = new JSONObject();
     options.put("allowBot", TascadeConfig.rankedBot());
     options.put("cheats", TascadeConfig.cheats());
-    options.put("modifiers", new JSONArray(RunModifiers.selectedIds()));
     return options;
   }
 

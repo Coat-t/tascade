@@ -46,11 +46,6 @@ public final class RunModifier {
         this.incompatible = Collections.unmodifiableList(Arrays.asList(incompatible));
     }
 
-    public double pace() {
-        if (type == Type.ALTERNATIVE) return Double.NaN;
-        return RunModifiers.round4(Math.pow(multiplier, 1 / RunModifiers.CURVE_EXPONENT));
-    }
-
     public ItemStack icon() {
         return new ItemStack(icon);
     }

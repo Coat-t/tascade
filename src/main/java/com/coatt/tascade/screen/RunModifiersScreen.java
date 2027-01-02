@@ -220,13 +220,8 @@ public class RunModifiersScreen extends TascadeScreen {
         this.textRenderer.drawWithShadow(matrices, label, 0, 0, color);
         matrices.pop();
 
-        String refusal = RunModifiers.rankedRefusal();
-        double pace = RunModifiers.pace();
-        String note = refusal != null ? refusal
-                : "Scales the pp a run earns. In ranked, your time is divided by your pace ("
-                        + RunModifier.format(pace) + ").";
-        drawSmall(matrices, note, this.width / 2, MULTIPLIER_TOP + 8 * MULTIPLIER_SCALE + 4,
-                refusal != null ? Colors.BAD : Colors.MUTED, true);
+        drawSmall(matrices, "Scales the pp a run earns. Ranked is played without run modifiers.", this.width / 2,
+                MULTIPLIER_TOP + 8 * MULTIPLIER_SCALE + 4, Colors.MUTED, true);
     }
 
     private RunModifier renderColumn(MatrixStack matrices, Column column, int mouseX, int mouseY) {
@@ -313,8 +308,8 @@ public class RunModifiersScreen extends TascadeScreen {
             lines.add(new LiteralText(line.getString()).styled(style -> style.withColor(TextColor.fromRgb(Colors.MUTED))));
         }
         String effect = modifier.type == Type.ALTERNATIVE
-                ? "No pp (" + RunModifier.format(0) + "), not in ranked"
-                : RunModifier.format(modifier.multiplier) + " pp, pace " + RunModifier.format(modifier.pace());
+                ? "No pp (" + RunModifier.format(0) + ")"
+                : RunModifier.format(modifier.multiplier) + " pp";
         lines.add(new LiteralText(effect + "  -  " + modifier.type.heading)
                 .styled(style -> style.withColor(TextColor.fromRgb(modifier.type.color))));
         Boolean ready = ModifierEffects.charge(modifier.id);
