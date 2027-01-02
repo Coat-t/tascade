@@ -4,6 +4,7 @@ import com.coatt.tascade.Colors;
 import com.coatt.tascade.Main;
 import com.coatt.tascade.chat.MatchChatDock;
 import com.coatt.tascade.chat.MatchChatOverlay;
+import com.coatt.tascade.hud.HudScale;
 import com.coatt.tascade.hud.RunLabels;
 import com.coatt.tascade.modifier.RunModifier;
 import com.coatt.tascade.network.DraftState;
@@ -30,9 +31,10 @@ public class DraftScreen extends TascadeScreen implements MatchChatDock {
     private static final int CARD_GAP = 10;
     private static final int SEED_ICON = 20;
     private static final int MODIFIER_FRAME = 18;
-    private static final int MINI_WIDTH = 40;
-    private static final int MINI_HEIGHT = 20;
+    private static final int MINI_WIDTH = 46;
+    private static final int MINI_HEIGHT = 22;
     private static final int MINI_GAP = 4;
+    private static final float MINI_ICON_SCALE = 1.5f;
     private static final int FACE = 8;
     // from the top of the opponent's name to the bottom of the card buttons
     private static final int CONTENT_HEIGHT = 166;
@@ -181,12 +183,24 @@ public class DraftScreen extends TascadeScreen implements MatchChatDock {
         for (DraftState.Pair pair : pairs) {
             fill(matrices, miniX, miniY, miniX + MINI_WIDTH, miniY + MINI_HEIGHT, Colors.PANEL);
             SeedIcon icon = SeedIcon.byType(pair.type);
-            if (icon != null) icon.draw(matrices, miniX + 5, miniY + 5, SeedIcon.SIZE);
-            if (pair.modifier != null) this.itemRenderer.renderInGui(pair.modifier.icon(), miniX + 20, miniY + 2);
+            if (icon != null) renderMiniIcon(matrices, icon, miniX + 13, miniY + MINI_HEIGHT / 2);
+            if (pair.modifier != null) renderModifierIcon(matrices, pair.modifier, miniX + 25, miniY + 2);
             renderStatus(matrices, pair, miniX, miniY, MINI_WIDTH, MINI_HEIGHT);
             hover(pair.modifier, miniX, miniY, MINI_WIDTH, MINI_HEIGHT, mouseX, mouseY);
             miniX += MINI_WIDTH + MINI_GAP;
         }
+    }
+
+    private void renderMiniIcon(MatrixStack matrices, SeedIcon icon, int centerX, int centerY) {
+        // whole screen pixels per icon pixel, or some would come out wider than others
+        float scale = HudScale.snapToScreenPixel(this.client, MINI_ICON_SCALE);
+        float half = SeedIcon.SIZE * scale / 2;
+        matrices.push();
+        matrices.translate(HudScale.snapToScreenPixel(this.client, centerX - half),
+                HudScale.snapToScreenPixel(this.client, centerY - half), 0);
+        matrices.scale(scale, scale, 1f);
+        icon.draw(matrices, 0, 0, SeedIcon.SIZE);
+        matrices.pop();
     }
 
     private void renderCard(MatrixStack matrices, int index, DraftState.Pair pair, int mouseX, int mouseY) {
@@ -213,10 +227,13 @@ public class DraftScreen extends TascadeScreen implements MatchChatDock {
     }
 
     private void renderModifier(MatrixStack matrices, RunModifier modifier, int center, int y) {
-        int x = center - MODIFIER_FRAME / 2;
+        renderModifierIcon(matrices, modifier, center - MODIFIER_FRAME / 2, y);
+        drawCenteredString(matrices, this.textRenderer, modifier.name, center, y + MODIFIER_FRAME + 4, modifier.type.color);
+    }
+
+    private void renderModifierIcon(MatrixStack matrices, RunModifier modifier, int x, int y) {
         RunModifiersScreen.outline(matrices, x, y, MODIFIER_FRAME, MODIFIER_FRAME, Colors.opaque(modifier.type.color));
         this.itemRenderer.renderInGui(modifier.icon(), x + 1, y + 1);
-        drawCenteredString(matrices, this.textRenderer, modifier.name, center, y + MODIFIER_FRAME + 4, modifier.type.color);
     }
 
     private void renderStatus(MatrixStack matrices, DraftState.Pair pair, int x, int y, int width, int height) {
