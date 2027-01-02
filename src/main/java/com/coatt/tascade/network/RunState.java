@@ -1,5 +1,8 @@
 package com.coatt.tascade.network;
 
+import net.minecraft.util.registry.RegistryKey;
+import net.minecraft.world.World;
+
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -51,6 +54,8 @@ public final class RunState {
   public static volatile boolean cheats = false;
 
   public static volatile List<String> modifiers = Collections.emptyList();
+  // those that only work in one dimension, as drafted in Mixed. the others work everywhere
+  public static volatile Map<String, RegistryKey<World>> modifierDimensions = Collections.emptyMap();
   public static volatile double ppMultiplier = 1;
   public static volatile double pace = 1;
   public static volatile List<String> opponentModifiers = Collections.emptyList();
@@ -142,6 +147,7 @@ public final class RunState {
     matchId = null;
     cheats = false;
     modifiers = Collections.emptyList();
+    modifierDimensions = Collections.emptyMap();
     ppMultiplier = 1;
     pace = 1;
     opponentModifiers = Collections.emptyList();

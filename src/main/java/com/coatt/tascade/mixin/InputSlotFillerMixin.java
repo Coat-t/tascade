@@ -16,7 +16,7 @@ public abstract class InputSlotFillerMixin {
   // Small Pockets: only hotbar slots count as free, so the grid never clears into locked slots
   @Inject(at = @At("HEAD"), method = "getFreeInventorySlots", cancellable = true)
   private void tascade$smallPockets(CallbackInfoReturnable<Integer> cir) {
-    int size = ModifierEffects.pocketSize(this.inventory.main.size());
+    int size = ModifierEffects.pocketSize(this.inventory.player, this.inventory.main.size());
     if (size == this.inventory.main.size()) return;
     int free = 0;
     for (int i = 0; i < size; i++) {

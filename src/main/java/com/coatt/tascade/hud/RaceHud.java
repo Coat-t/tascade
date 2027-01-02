@@ -203,7 +203,8 @@ public final class RaceHud {
         RunModifier hovered = renderModifierIcons(client, width, right, top, anchorX, anchorY, scale,
                 (mouseX - anchorX) / scale, (mouseY - anchorY) / scale);
         matrices.pop();
-        return hovered == null ? null : RunModifiersScreen.details(textRenderer, hovered);
+        return hovered == null ? null : RunModifiersScreen.details(textRenderer, hovered,
+                RunState.modifierDimensions.get(hovered.id));
     }
 
     private static RunModifier renderModifierIcons(MinecraftClient client, int width, int right,

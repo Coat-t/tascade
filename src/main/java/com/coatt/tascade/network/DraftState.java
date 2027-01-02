@@ -2,12 +2,16 @@ package com.coatt.tascade.network;
 
 import com.coatt.tascade.modifier.RunModifier;
 import com.coatt.tascade.modifier.RunModifiers;
+import net.minecraft.util.registry.RegistryKey;
+import net.minecraft.world.World;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 // a Mixed draft as the server last sent it
 public final class DraftState {
@@ -54,8 +58,8 @@ public final class DraftState {
     }
     this.chosen = chosen;
     this.opponentChosen = opponentChosen;
-    List<Pair> overworld = pairs(data.optJSONArray(OVERWORLD), playerUuid);
-    List<Pair> bastion = pairs(data.optJSONArray(BASTION), playerUuid);
+    List<Pair> overworld = pairs(data.optJSONArray(OVERWORLD), World.OVERWORLD, playerUuid);
+    List<Pair> bastion = pairs(data.optJSONArray(BASTION), World.NETHER, playerUuid);
     mine = BASTION.equals(board) ? bastion : overworld;
     theirs = BASTION.equals(board) ? overworld : bastion;
     pickedOverworld = picked(overworld);
@@ -66,9 +70,17 @@ public final class DraftState {
     return DONE.equals(phase);
   }
 
-  private static List<Pair> pairs(JSONArray board, String playerUuid) {
+  public Map<String, RegistryKey<World>> modifierDimensions() {
+    Map<String, RegistryKey<World>> dimensions = new HashMap<>();
+    for (Pair pair : new Pair[] {pickedOverworld, pickedBastion}) {
+      if (pair != null && pair.modifier != null) dimensions.put(pair.modifier.id, pair.dimension);
+    }
+    return Collections.unmodifiableMap(dimensions);
+  }
+
+  private static List<Pair> pairs(JSONArray board, RegistryKey<World> dimension, String playerUuid) {
     List<Pair> pairs = new ArrayList<>();
-    for (int i = 0; board != null && i < board.length(); i++) pairs.add(new Pair(board.getJSONObject(i), playerUuid));
+    for (int i = 0; board != null && i < board.length(); i++) pairs.add(new Pair(board.getJSONObject(i), dimension, playerUuid));
     return Collections.unmodifiableList(pairs);
   }
 
@@ -83,11 +95,14 @@ public final class DraftState {
     public final String type;
     // null if this version of the mod doesn't know it
     public final RunModifier modifier;
+    // the only one its modifier works in
+    public final RegistryKey<World> dimension;
     public final String status;
     // whether this player banned or picked it
     public final boolean byMe;
 
-    Pair(JSONObject data, String playerUuid) {
+    Pair(JSONObject data, RegistryKey<World> dimension, String playerUuid) {
+      this.dimension = dimension;
       type = data.optString("type", "");
       modifier = RunModifiers.byId(data.optString("modifier", null));
       status = data.optString("status", "");

@@ -11,6 +11,7 @@ import com.coatt.tascade.world.WorldSeeds;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.options.GameOptions;
 import net.minecraft.client.render.entity.EntityRenderDispatcher;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttributeInstance;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
@@ -100,6 +101,21 @@ public final class ModifierEffects {
     return RunState.isRunning() && RunState.modifiers.contains(id) && WorldSeeds.active() && !ReplayPlayer.isActive();
   }
 
+  private static boolean active(String id, Entity entity) {
+    return active(id) && worksIn(id, entity.world);
+  }
+
+  private static boolean worksIn(String id, World world) {
+    RegistryKey<World> only = RunState.modifierDimensions.get(id);
+    return only == null || world.getRegistryKey() == only;
+  }
+
+  // whether it's part of this run, but not in the dimension the player is in
+  public static boolean elsewhere(String id) {
+    PlayerEntity player = MinecraftClient.getInstance().player;
+    return player != null && active(id) && !worksIn(id, player.world);
+  }
+
   public interface Charges {
     Set<String> tascade$usedCharges();
 
@@ -164,26 +180,28 @@ public final class ModifierEffects {
     return gamerule || (player instanceof ServerPlayerEntity && ((Charges) player).tascade$keepsInventory());
   }
 
-  public static int pocketSize(int size) {
-    return active(SMALL_POCKETS) ? Math.min(size, POCKET_SLOTS) : size;
+  public static int pocketSize(PlayerEntity player, int size) {
+    return active(SMALL_POCKETS, player) ? Math.min(size, POCKET_SLOTS) : size;
   }
 
+  // items brought from another dimension can still be taken out
   public static boolean pocketLocked(Inventory inventory, int index) {
-    return inventory instanceof PlayerInventory && index >= POCKET_SLOTS && index < MAIN_END && active(SMALL_POCKETS);
+    return inventory instanceof PlayerInventory && index >= POCKET_SLOTS && index < MAIN_END
+        && active(SMALL_POCKETS, ((PlayerInventory) inventory).player);
   }
 
-  public static boolean delusional() {
-    return active(DELUSIONAL);
+  public static boolean delusional(PlayerEntity player) {
+    return active(DELUSIONAL, player);
   }
 
   // spectators keep the key
   public static boolean noJump(PlayerEntity player) {
-    return !player.isSpectator() && active(NO_JUMP);
+    return !player.isSpectator() && active(NO_JUMP, player);
   }
 
   public static StatusEffectInstance incoming(LivingEntity entity, StatusEffectInstance effect) {
     if (effect.getEffectType() != StatusEffects.FIRE_RESISTANCE || !(entity instanceof ServerPlayerEntity)
-        || !active(FLAMMABLE)) {
+        || !active(FLAMMABLE, entity)) {
       return effect;
     }
     return new StatusEffectInstance(effect.getEffectType(), Math.max(1, effect.getDuration() / 4),
@@ -196,7 +214,7 @@ public final class ModifierEffects {
     EntityAttributeModifier ours = maxHealth.getModifier(FRAGILE_MODIFIER);
     double current = ours == null ? 0 : ours.getValue();
     double wanted = 0;
-    if (active(FRAGILE)) {
+    if (active(FRAGILE, player)) {
       // vanilla max-health modifiers are all additions, so this is the value without ours
       double without = maxHealth.getValue() - current;
       wanted = Math.min(0, FRAGILE_MAX_HEALTH - without);
@@ -227,7 +245,7 @@ public final class ModifierEffects {
   private static long pulse(ServerPlayerEntity player, String id, long given, long everyMs, long forMs,
                             StatusEffect effect, int amplifier) {
     long started = RunState.raceStartedAtMs;
-    if (!active(id) || started <= 0 || RunState.waitingForRaceStart || player.isSpectator() || !player.isAlive()) {
+    if (!active(id, player) || started <= 0 || RunState.waitingForRaceStart || player.isSpectator() || !player.isAlive()) {
       return given;
     }
     long elapsed = System.currentTimeMillis() - started;
@@ -239,7 +257,7 @@ public final class ModifierEffects {
   }
 
   public static boolean noF3() {
-    return active(NO_F3);
+    return active(NO_F3) && !elsewhere(NO_F3);
   }
 
   public static boolean swallowsF3(int key) {
@@ -263,7 +281,7 @@ public final class ModifierEffects {
   }
 
   public static boolean oneLegged(PlayerEntity player) {
-    return active(ONE_LEGGED) && !player.isSpectator() && !player.abilities.flying && !player.hasVehicle()
+    return active(ONE_LEGGED, player) && !player.isSpectator() && !player.abilities.flying && !player.hasVehicle()
         && !player.isFallFlying() && !player.isClimbing() && !player.isTouchingWater() && !player.isInLava();
   }
 

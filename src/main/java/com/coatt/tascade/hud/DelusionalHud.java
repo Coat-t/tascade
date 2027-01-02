@@ -53,7 +53,7 @@ public final class DelusionalHud {
         lastFrameMs = now;
         section = "";
         foodDrawn = false;
-        active = player != null && ModifierEffects.delusional();
+        active = player != null && ModifierEffects.delusional(player);
         if (!active) {
             healthCover = 1;
             foodCover = 1;

@@ -23,6 +23,8 @@ import net.minecraft.text.StringRenderable;
 import net.minecraft.text.TextColor;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
+import net.minecraft.util.registry.RegistryKey;
+import net.minecraft.world.World;
 import org.lwjgl.opengl.GL11;
 
 import java.util.ArrayList;
@@ -55,6 +57,7 @@ public class RunModifiersScreen extends TascadeScreen {
     private static final int TOOLTIP_WIDTH = 180;
     private static final int PICKED_FRAME = 18;
     private static final int PICKED_GAP = 2;
+    private static final int ELSEWHERE_SHADE = 0xB0101414;
     private static final int BUTTON_GAP = 6;
     private static final Identifier READY_ICON = new Identifier("realms", "textures/gui/realms/trial_icon.png");
     private static final int READY_SIZE = 8;
@@ -144,6 +147,13 @@ public class RunModifiersScreen extends TascadeScreen {
             client.getItemRenderer().renderInGui(modifier.icon(), x + (PICKED_FRAME - 16) / 2, y + (PICKED_FRAME - 16) / 2);
             if (Boolean.TRUE.equals(ModifierEffects.charge(modifier.id))) {
                 renderReady(matrices, client, x + PICKED_FRAME - READY_SIZE + READY_OVERHANG, y - READY_OVERHANG);
+            }
+            if (ModifierEffects.elsewhere(modifier.id)) {
+                matrices.push();
+                // in front of the item, as in renderReady
+                matrices.translate(0, 0, 300);
+                fill(matrices, x, y, x + PICKED_FRAME, y + PICKED_FRAME, ELSEWHERE_SHADE);
+                matrices.pop();
             }
             x += PICKED_FRAME + PICKED_GAP;
         }
@@ -309,6 +319,12 @@ public class RunModifiersScreen extends TascadeScreen {
     }
 
     public static List<StringRenderable> details(TextRenderer textRenderer, RunModifier modifier) {
+        return details(textRenderer, modifier, null);
+    }
+
+    // dimension: the only one it works in, null for everywhere
+    public static List<StringRenderable> details(TextRenderer textRenderer, RunModifier modifier,
+                                                 RegistryKey<World> dimension) {
         List<StringRenderable> lines = new ArrayList<>();
         lines.add(new LiteralText(modifier.name).styled(style -> style.withColor(TextColor.fromRgb(modifier.type.color))));
         for (StringRenderable line : textRenderer.wrapLines(new LiteralText(modifier.description), TOOLTIP_WIDTH)) {
@@ -319,6 +335,10 @@ public class RunModifiersScreen extends TascadeScreen {
                 : RunModifier.format(modifier.multiplier) + " pp";
         lines.add(new LiteralText(effect + "  -  " + modifier.type.heading)
                 .styled(style -> style.withColor(TextColor.fromRgb(modifier.type.color))));
+        if (dimension != null) {
+            lines.add(dimension == World.NETHER ? Colors.text("Only in the Nether", Colors.NETHER)
+                    : Colors.text("Only in the Overworld", Colors.OVERWORLD));
+        }
         Boolean ready = ModifierEffects.charge(modifier.id);
         if (ready != null) {
             lines.add(ready ? Colors.text("Ready: not used yet this run", Colors.GOOD)

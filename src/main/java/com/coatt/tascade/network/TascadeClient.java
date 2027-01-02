@@ -1191,7 +1191,11 @@ public class TascadeClient {
   }
 
   private static void applyModifierInfo(JSONObject data) {
-    if (data.has("modifiers")) RunState.modifiers = stringList(data.optJSONArray("modifiers"));
+    if (data.has("modifiers")) {
+      JSONObject draft = data.optJSONObject("draft");
+      RunState.modifierDimensions = draft != null ? new DraftState(draft, null).modifierDimensions() : Collections.emptyMap();
+      RunState.modifiers = stringList(data.optJSONArray("modifiers"));
+    }
     if (data.has("ppMultiplier")) RunState.ppMultiplier = data.optDouble("ppMultiplier", 1);
     if (data.has("pace")) RunState.pace = data.optDouble("pace", 1);
     if (data.has("opponentModifiers")) RunState.opponentModifiers = stringList(data.optJSONArray("opponentModifiers"));

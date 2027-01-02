@@ -19,6 +19,8 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.text.LiteralText;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.registry.RegistryKey;
+import net.minecraft.world.World;
 
 import java.util.List;
 
@@ -56,6 +58,7 @@ public class DraftScreen extends TascadeScreen implements MatchChatDock {
     private int cardsLeft;
     private int cardsTop;
     private RunModifier hovered;
+    private RegistryKey<World> hoveredDimension;
 
     public DraftScreen(Screen parent) {
         super(new LiteralText("Draft"));
@@ -165,7 +168,7 @@ public class DraftScreen extends TascadeScreen implements MatchChatDock {
         }
         super.render(matrices, mouseX, mouseY, delta);
         if (hovered != null) {
-            this.renderTooltip(matrices, RunModifiersScreen.details(this.textRenderer, hovered), mouseX, mouseY);
+            this.renderTooltip(matrices, RunModifiersScreen.details(this.textRenderer, hovered, hoveredDimension), mouseX, mouseY);
         }
     }
 
@@ -194,7 +197,7 @@ public class DraftScreen extends TascadeScreen implements MatchChatDock {
             if (icon != null) renderMiniIcon(matrices, icon, miniX + 13, miniY + MINI_HEIGHT / 2);
             if (pair.modifier != null) renderModifierIcon(matrices, pair.modifier, miniX + 25, miniY + 2);
             renderStatus(matrices, pair, miniX, miniY, MINI_WIDTH, MINI_HEIGHT);
-            hover(pair.modifier, miniX, miniY, MINI_WIDTH, MINI_HEIGHT, mouseX, mouseY);
+            hover(pair.modifier, pair.dimension, miniX, miniY, MINI_WIDTH, MINI_HEIGHT, mouseX, mouseY);
             miniX += MINI_WIDTH + MINI_GAP;
         }
     }
@@ -233,7 +236,7 @@ public class DraftScreen extends TascadeScreen implements MatchChatDock {
                 center, y + 31, Colors.TEXT);
         if (pair.modifier != null) renderModifier(matrices, pair.modifier, center, y + 46);
         renderStatus(matrices, pair, x, y, CARD_WIDTH, CARD_HEIGHT);
-        hover(pair.modifier, x, y, CARD_WIDTH, CARD_HEIGHT, mouseX, mouseY);
+        hover(pair.modifier, pair.dimension, x, y, CARD_WIDTH, CARD_HEIGHT, mouseX, mouseY);
     }
 
     private void renderDecrease(MatrixStack matrices, int x, int mouseX, int mouseY) {
@@ -241,7 +244,7 @@ public class DraftScreen extends TascadeScreen implements MatchChatDock {
         if (draft.decrease == null) return;
         drawCenteredString(matrices, this.textRenderer, "Bonus", x + CARD_WIDTH / 2, cardsTop + 31, Colors.TEXT);
         renderModifier(matrices, draft.decrease, x + CARD_WIDTH / 2, cardsTop + 46);
-        hover(draft.decrease, x, cardsTop, CARD_WIDTH, CARD_HEIGHT, mouseX, mouseY);
+        hover(draft.decrease, null, x, cardsTop, CARD_WIDTH, CARD_HEIGHT, mouseX, mouseY);
     }
 
     private void renderModifier(MatrixStack matrices, RunModifier modifier, int center, int y) {
@@ -267,7 +270,10 @@ public class DraftScreen extends TascadeScreen implements MatchChatDock {
         matrices.pop();
     }
 
-    private void hover(RunModifier modifier, int x, int y, int width, int height, int mouseX, int mouseY) {
-        if (mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height) hovered = modifier;
+    private void hover(RunModifier modifier, RegistryKey<World> dimension, int x, int y, int width, int height,
+                       int mouseX, int mouseY) {
+        if (mouseX < x || mouseX >= x + width || mouseY < y || mouseY >= y + height) return;
+        hovered = modifier;
+        hoveredDimension = dimension;
     }
 }
